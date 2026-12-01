@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Breakroom Arcade: free browser games for your break</title>
+  <meta name="description" content="Breakroom Arcade is a free browser game arcade built for short breaks. Play Corner Pocket, our 8-ball pool game, instantly with no download and no sign-up.">
+  <meta name="theme-color" content="#0a0c18">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Breakroom Arcade">
+  <meta property="og:title" content="Breakroom Arcade: free browser games for your break">
+  <meta property="og:description" content="Instant-play browser games made for a coffee break. Start with Corner Pocket, free-to-play 8-ball pool.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='2' y='2' width='36' height='36' rx='10' fill='%23ffc93c'/%3E%3Crect x='10.5' y='8' width='5' height='22' rx='2.5' fill='%231a1205'/%3E%3Ccircle cx='20.5' cy='23.5' r='6' fill='none' stroke='%231a1205' stroke-width='5'/%3E%3Ccircle cx='32.4' cy='28' r='2.8' fill='%231a1205'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body class="br-body br-page-home">
+  <a class="br-skip" href="#main">Skip to content</a>
+
+  <!-- ================= Header ================= -->
+  <header class="br-header" data-br-header>
+    <div class="br-wrap br-header__in">
+      <a class="br-logo" href="index.html" aria-label="Breakroom Arcade home">
+        <svg class="br-logo__tile" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="3.5" y="5" width="36" height="35" rx="10" fill="#17a589"/>
+          <rect x="1" y="1" width="36" height="36" rx="10" fill="#ffc93c"/>
+          <rect x="1" y="1" width="36" height="36" rx="10" fill="url(#brTileShine)"/>
+          <rect x="9.5" y="7" width="5" height="22" rx="2.5" fill="#1a1205"/>
+          <circle cx="19.5" cy="22.5" r="6" fill="none" stroke="#1a1205" stroke-width="5"/>
+          <circle cx="31.4" cy="27" r="2.8" fill="#1a1205"/>
+          <defs><linearGradient id="brTileShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        </svg>
+        <span class="br-logo__word"><span class="br-logo__name">breakroom</span><span class="br-logo__sub">ARCADE</span></span>
+      </a>
+      <nav class="br-nav" id="br-nav" aria-label="Main">
+        <a href="#games">Games</a>
+        <a href="#categories">Categories</a>
+        <a href="#new">New</a>
+        <a href="#about">About</a>
+      </nav>
+      <form class="br-search" role="search" data-br-search-local>
+        <label class="br-sr" for="br-q">Search games</label>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+        <input id="br-q" name="q" type="search" placeholder="Search games" autocomplete="off">
+      </form>
+      <a class="br-btn br-btn--sm br-header__cta" href="games/corner-pocket/index.html" aria-label="Play Corner Pocket">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+        <span><span class="br-cta-short">Play </span><span class="br-cta-long">Corner Pocket</span></span>
+      </a>
+      <button class="br-menu-btn" type="button" aria-controls="br-nav" aria-expanded="false" data-br-menu>
+        <span class="br-sr">Menu</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================= Hero ================= -->
+    <section class="br-hero" aria-labelledby="hero-h">
+      <div class="br-wrap br-hero__grid">
+        <div class="br-hero__copy">
+          <p class="br-sign"><span class="br-sign__dot" aria-hidden="true"></span>Now on the floor: our first game</p>
+          <h1 id="hero-h">Corner<br>Pocket<span class="br-hero__dot">.</span></h1>
+          <p class="br-hero__line">Find your angle. Pull back. <em>Own the table.</em></p>
+          <p class="br-hero__desc">Arcade 8-ball pool that loads in seconds. Rack up a practice session, take on the computer, or hand the mouse to a colleague for a quick frame.</p>
+          <div class="br-hero__actions">
+            <a class="br-btn br-btn--lg" href="games/corner-pocket/index.html">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+              Play free
+            </a>
+            <a class="br-btn br-btn--ghost" href="games/corner-pocket/index.html#rules">Read the rules</a>
+          </div>
+          <ul class="br-freeline" aria-label="Good to know">
+            <li>Free to play</li><li>No download</li><li>No sign-up</li>
+          </ul>
+        </div>
+
+        <div class="br-hero__art">
+          <!-- Illustrated scene: the break room after hours, a vending machine humming, an arcade cabinet running Corner Pocket -->
+          <svg viewBox="0 0 760 580" role="img" aria-labelledby="hero-art-t">
+            <title id="hero-art-t">An office break room after hours: a glowing vending machine, a yellow arcade cabinet showing a pool table, and a steaming mug on a café table</title>
+            <defs>
+              <linearGradient id="hWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171b3a"/><stop offset="1" stop-color="#10132a"/></linearGradient>
+              <linearGradient id="hFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1226"/><stop offset="1" stop-color="#0a0c18"/></linearGradient>
+              <linearGradient id="hSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0f2e"/><stop offset="1" stop-color="#2a2462"/></linearGradient>
+              <radialGradient id="hVendGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#bff6ff" stop-opacity=".38"/><stop offset="1" stop-color="#bff6ff" stop-opacity="0"/></radialGradient>
+              <radialGradient id="hScreenGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#1fd1ad" stop-opacity=".42"/><stop offset="1" stop-color="#1fd1ad" stop-opacity="0"/></radialGradient>
+              <radialGradient id="hMarqGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffc93c" stop-opacity=".45"/><stop offset="1" stop-color="#ffc93c" stop-opacity="0"/></radialGradient>
+              <linearGradient id="hGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9fbff"/><stop offset=".25" stop-color="#bfeef6"/><stop offset="1" stop-color="#6fc1d0"/></linearGradient>
+              <linearGradient id="hCabSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e0a417"/><stop offset=".5" stop-color="#ffc93c"/><stop offset="1" stop-color="#ffd76a"/></linearGradient>
+              <linearGradient id="hCabFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e2347"/><stop offset="1" stop-color="#141733"/></linearGradient>
+              <linearGradient id="hDeck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3366"/><stop offset="1" stop-color="#1a1e40"/></linearGradient>
+              <linearGradient id="hMarq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1d07"/><stop offset="1" stop-color="#140d03"/></linearGradient>
+              <radialGradient id="hFelt" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#22c4a2"/><stop offset="1" stop-color="#0f7d68"/></radialGradient>
+              <linearGradient id="hWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a5f33"/><stop offset="1" stop-color="#5e3418"/></linearGradient>
+              <pattern id="hScan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000" opacity=".16"/></pattern>
+              <filter id="hBlur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+              <filter id="hSoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+            </defs>
+
+            <!-- room -->
+            <rect width="760" height="472" fill="url(#hWall)"/>
+            <rect y="330" width="760" height="142" fill="#12152e"/>
+            <rect y="326" width="760" height="6" fill="#20254a"/>
+            <rect y="472" width="760" height="108" fill="url(#hFloor)"/>
+            <g stroke="#1c2042" stroke-width="1.5">
+              <path d="M0 500h760M0 534h760M0 574h760"/>
+              <path d="M380 472 300 580M380 472 120 580M380 472 -80 580M380 472 460 580M380 472 640 580M380 472 840 580"/>
+            </g>
+
+            <!-- window, right -->
+            <g>
+              <rect x="572" y="44" width="168" height="168" rx="8" fill="#252b55"/>
+              <rect x="582" y="54" width="148" height="148" rx="3" fill="url(#hSky)"/>
+              <circle cx="700" cy="84" r="13" fill="#fff4cf" opacity=".9"/>
+              <circle cx="706" cy="80" r="12" fill="#151a45"/>
+              <path d="M582 202v-52h18v-22h16v38h14v-58h22v66h12v-30h20v40h14v-20h32v38Z" fill="#0b0e26"/>
+              <g fill="#ffc93c" opacity=".8" class="br-anim-glow">
+                <rect x="637" y="118" width="4" height="5"/><rect x="644" y="132" width="4" height="5"/><rect x="637" y="146" width="4" height="5"/>
+                <rect x="590" y="160" width="4" height="5"/><rect x="603" y="140" width="4" height="5"/><rect x="684" y="168" width="4" height="5"/>
+                <rect x="667" y="150" width="4" height="5"/><rect x="716" y="178" width="4" height="5"/>
+              </g>
+              <g fill="#2a3060"><rect x="582" y="54" width="148" height="7"/><rect x="582" y="64" width="148" height="7"/><rect x="582" y="74" width="148" height="7"/></g>
+              <rect x="655" y="54" width="3" height="148" fill="#252b55"/>
+              <rect x="566" y="210" width="180" height="8" rx="3" fill="#2c3260"/>
+            </g>
+
+            <!-- wall clock, left, nearly midnight -->
+            <g transform="translate(118 78)">
+              <circle r="34" fill="#232850"/>
+              <circle r="28" fill="#f1ead6"/>
+              <g stroke="#2a2440" stroke-width="2.5" stroke-linecap="round">
+                <path d="M0-23v5M0 23v-5M-23 0h5M23 0h-5"/>
+              </g>
+              <path d="M0 0-3-15" stroke="#1a1205" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M0 0-6-21" stroke="#1a1205" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M0 0 9 18" stroke="#ff5d5d" stroke-width="1.4" stroke-linecap="round"/>
+              <circle r="2.6" fill="#1a1205"/>
+            </g>
+
+            <!-- vending machine glow on wall + floor -->
+            <ellipse cx="118" cy="320" rx="190" ry="210" fill="url(#hVendGlow)" class="br-anim-glow"/>
+            <ellipse cx="118" cy="500" rx="150" ry="26" fill="#bff6ff" opacity=".14" filter="url(#hSoft)"/>
+
+            <!-- vending machine -->
+            <g>
+              <rect x="24" y="148" width="190" height="342" rx="10" fill="#20254d"/>
+              <rect x="24" y="148" width="190" height="342" rx="10" fill="none" stroke="#2d3366" stroke-width="2"/>
+              <rect x="36" y="160" width="166" height="28" rx="6" fill="#121530"/>
+              <text x="119" y="181" text-anchor="middle" style="font-family: var(--br-font-sign); font-size: 17px; letter-spacing: 3px" fill="#b8f24a" class="br-anim-blink">SNACKS</text>
+              <rect x="38" y="198" width="124" height="226" rx="5" fill="url(#hGlass)"/>
+              <!-- shelves -->
+              <g fill="#7cc6d4"><rect x="38" y="240" width="124" height="3"/><rect x="38" y="284" width="124" height="3"/><rect x="38" y="328" width="124" height="3"/><rect x="38" y="372" width="124" height="3"/></g>
+              <g>
+                <rect x="46" y="210" width="14" height="30" rx="3" fill="#ff5d5d"/><rect x="66" y="210" width="14" height="30" rx="3" fill="#ff5d5d"/><rect x="88" y="214" width="20" height="26" rx="3" fill="#ffc93c"/><rect x="114" y="214" width="20" height="26" rx="3" fill="#ffc93c"/><rect x="140" y="210" width="14" height="30" rx="3" fill="#17a589"/>
+                <rect x="46" y="256" width="22" height="28" rx="3" fill="#b8f24a"/><rect x="74" y="256" width="22" height="28" rx="3" fill="#b8f24a"/><rect x="104" y="252" width="14" height="32" rx="3" fill="#6e5ce6"/><rect x="124" y="252" width="14" height="32" rx="3" fill="#6e5ce6"/><rect x="144" y="260" width="12" height="24" rx="3" fill="#ff8a3c"/>
+                <rect x="46" y="300" width="18" height="28" rx="3" fill="#ff8a3c"/><rect x="70" y="300" width="18" height="28" rx="3" fill="#ff8a3c"/><rect x="96" y="296" width="26" height="32" rx="4" fill="#f4f1e8"/><rect x="128" y="300" width="26" height="28" rx="3" fill="#ff5d5d"/>
+                <rect x="46" y="344" width="14" height="28" rx="3" fill="#17a589"/><rect x="66" y="344" width="14" height="28" rx="3" fill="#17a589"/><rect x="86" y="348" width="22" height="24" rx="3" fill="#ffc93c"/><rect x="116" y="344" width="14" height="28" rx="3" fill="#6e5ce6"/><rect x="138" y="348" width="18" height="24" rx="3" fill="#b8f24a"/>
+                <rect x="46" y="390" width="40" height="22" rx="4" fill="#ffc93c"/><rect x="94" y="386" width="14" height="26" rx="3" fill="#ff5d5d"/><rect x="114" y="386" width="14" height="26" rx="3" fill="#ff5d5d"/><rect x="134" y="390" width="22" height="22" rx="4" fill="#17a589"/>
+              </g>
+              <path d="M44 204l30 0-40 120z" fill="#fff" opacity=".22"/>
+              <!-- keypad side -->
+              <rect x="168" y="198" width="36" height="22" rx="3" fill="#0b2214"/>
+              <text x="186" y="214" text-anchor="middle" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#b8f24a">0.00</text>
+              <g fill="#3a4180">
+                <rect x="170" y="230" width="9" height="8" rx="2"/><rect x="182" y="230" width="9" height="8" rx="2"/><rect x="194" y="230" width="9" height="8" rx="2"/>
+                <rect x="170" y="242" width="9" height="8" rx="2"/><rect x="182" y="242" width="9" height="8" rx="2"/><rect x="194" y="242" width="9" height="8" rx="2"/>
+                <rect x="170" y="254" width="9" height="8" rx="2"/><rect x="182" y="254" width="9" height="8" rx="2"/><rect x="194" y="254" width="9" height="8" rx="2"/>
+              </g>
+              <rect x="180" y="278" width="12" height="26" rx="3" fill="#121530"/><rect x="184" y="282" width="4" height="18" rx="2" fill="#000"/>
+              <rect x="38" y="434" width="124" height="38" rx="5" fill="#0c0e22"/>
+              <rect x="46" y="440" width="108" height="4" rx="2" fill="#2d3366"/>
+              <rect x="30" y="486" width="22" height="6" rx="2" fill="#0a0c18"/><rect x="186" y="486" width="22" height="6" rx="2" fill="#0a0c18"/>
+            </g>
+
+            <!-- cabinet glows -->
+            <ellipse cx="398" cy="76" rx="200" ry="80" fill="url(#hMarqGlow)" class="br-anim-glow"/>
+            <ellipse cx="398" cy="230" rx="210" ry="160" fill="url(#hScreenGlow)"/>
+            <ellipse cx="398" cy="502" rx="170" ry="22" fill="#000" opacity=".55" filter="url(#hBlur)"/>
+
+            <!-- arcade cabinet -->
+            <g>
+              <!-- side panels (brand yellow) -->
+              <path d="M268 30h22v464h-22a6 6 0 0 1-6-6V36a6 6 0 0 1 6-6Z" fill="url(#hCabSide)"/>
+              <path d="M528 30h-22v464h22a6 6 0 0 0 6-6V36a6 6 0 0 0-6-6Z" fill="url(#hCabSide)"/>
+              <path d="M262 300h30v58h-30zM504 300h30v58h-30z" fill="#e0a417"/>
+              <!-- front -->
+              <rect x="288" y="104" width="220" height="200" fill="url(#hCabFront)"/>
+              <rect x="288" y="350" width="220" height="144" fill="url(#hCabFront)"/>
+              <!-- marquee -->
+              <rect x="276" y="26" width="244" height="80" rx="10" fill="url(#hMarq)"/>
+              <rect x="276" y="26" width="244" height="80" rx="10" fill="none" stroke="#ffc93c" stroke-width="2.5" opacity=".9"/>
+              <g fill="#ffe7a1" class="br-anim-chase">
+                <circle cx="292" cy="36" r="2.6"/><circle cx="314" cy="36" r="2.6" style="animation-delay:.2s"/><circle cx="336" cy="36" r="2.6" style="animation-delay:.4s"/><circle cx="358" cy="36" r="2.6" style="animation-delay:.6s"/><circle cx="380" cy="36" r="2.6" style="animation-delay:.8s"/><circle cx="402" cy="36" r="2.6" style="animation-delay:1s"/><circle cx="424" cy="36" r="2.6"/><circle cx="446" cy="36" r="2.6" style="animation-delay:.2s"/><circle cx="468" cy="36" r="2.6" style="animation-delay:.4s"/><circle cx="490" cy="36" r="2.6" style="animation-delay:.6s"/><circle cx="508" cy="36" r="2.6" style="animation-delay:.8s"/>
+                <circle cx="292" cy="96" r="2.6" style="animation-delay:.6s"/><circle cx="314" cy="96" r="2.6" style="animation-delay:.4s"/><circle cx="336" cy="96" r="2.6" style="animation-delay:.2s"/><circle cx="358" cy="96" r="2.6"/><circle cx="380" cy="96" r="2.6" style="animation-delay:1s"/><circle cx="402" cy="96" r="2.6" style="animation-delay:.8s"/><circle cx="424" cy="96" r="2.6" style="animation-delay:.6s"/><circle cx="446" cy="96" r="2.6" style="animation-delay:.4s"/><circle cx="468" cy="96" r="2.6" style="animation-delay:.2s"/><circle cx="490" cy="96" r="2.6"/><circle cx="508" cy="96" r="2.6" style="animation-delay:1s"/>
+              </g>
+              <!-- mini b. tile on the marquee -->
+              <g transform="translate(292 50) scale(.78)">
+                <rect x="0" y="0" width="36" height="36" rx="10" fill="#ffc93c"/>
+                <rect x="8.5" y="6" width="5" height="22" rx="2.5" fill="#1a1205"/>
+                <circle cx="18.5" cy="21.5" r="6" fill="none" stroke="#1a1205" stroke-width="5"/>
+                <circle cx="30.4" cy="26" r="2.8" fill="#1a1205"/>
+              </g>
+              <text x="417" y="66" text-anchor="middle" textLength="166" lengthAdjust="spacingAndGlyphs" style="font-family: var(--br-font-sign); font-size: 21px" fill="#ffe7a1" opacity=".55" filter="url(#hBlur)">CORNER POCKET</text>
+              <text x="417" y="66" text-anchor="middle" textLength="166" lengthAdjust="spacingAndGlyphs" style="font-family: var(--br-font-sign); font-size: 21px" fill="#fff3c4">CORNER POCKET</text>
+              <text x="417" y="84" text-anchor="middle" style="font-family: var(--br-font-body); font-size: 10.5px; font-weight: 700; letter-spacing: 2.5px" fill="#ffc93c">8-BALL POOL</text>
+
+              <!-- screen bezel + screen -->
+              <rect x="300" y="116" width="196" height="176" rx="14" fill="#07080f"/>
+              <rect x="312" y="128" width="172" height="152" rx="8" fill="#062a25"/>
+              <!-- pool table on screen -->
+              <g>
+                <rect x="318" y="150" width="160" height="104" rx="9" fill="url(#hWood)"/>
+                <rect x="328" y="160" width="140" height="84" rx="3" fill="url(#hFelt)"/>
+                <g fill="#0a0806">
+                  <circle cx="330" cy="162" r="5.2"/><circle cx="398" cy="159.5" r="4.6"/><circle cx="466" cy="162" r="5.2"/>
+                  <circle cx="330" cy="242" r="5.2"/><circle cx="398" cy="244.5" r="4.6"/><circle cx="466" cy="242" r="5.2"/>
+                </g>
+                <g fill="#f4e6c6"><circle cx="352" cy="155" r="1.1"/><circle cx="376" cy="155" r="1.1"/><circle cx="420" cy="155" r="1.1"/><circle cx="444" cy="155" r="1.1"/><circle cx="352" cy="249" r="1.1"/><circle cx="376" cy="249" r="1.1"/><circle cx="420" cy="249" r="1.1"/><circle cx="444" cy="249" r="1.1"/></g>
+                <path d="M351 202h68" stroke="#e9fff8" stroke-width="1.2" stroke-dasharray="3 3" opacity=".8"/>
+                <!-- rack -->
+                <g>
+                  <circle cx="424" cy="202" r="4.2" fill="#ffc93c"/>
+                  <circle cx="431.3" cy="197.8" r="4.2" fill="#2f6bff"/><circle cx="431.3" cy="206.2" r="4.2" fill="#ff5d5d"/>
+                  <circle cx="438.6" cy="193.6" r="4.2" fill="#7b4cd6"/><circle cx="438.6" cy="202" r="4.2" fill="#111"/><circle cx="438.6" cy="210.4" r="4.2" fill="#ff8a3c"/>
+                  <circle cx="445.9" cy="189.4" r="4.2" fill="#1d9b57"/><circle cx="445.9" cy="197.8" r="4.2" fill="#ffe08a"/><circle cx="445.9" cy="206.2" r="4.2" fill="#8a1f2c"/><circle cx="445.9" cy="214.6" r="4.2" fill="#9db8ff"/>
+                  <g fill="#fff" opacity=".55"><circle cx="422.8" cy="200.6" r="1.2"/><circle cx="430.1" cy="196.4" r="1.2"/><circle cx="430.1" cy="204.8" r="1.2"/><circle cx="437.4" cy="192.2" r="1.2"/><circle cx="437.4" cy="200.6" r="1.2"/><circle cx="437.4" cy="209" r="1.2"/></g>
+                </g>
+                <g class="br-anim-roll">
+                  <circle cx="368" cy="202" r="4.4" fill="#fbfaf5"/>
+                  <circle cx="366.8" cy="200.6" r="1.3" fill="#fff"/>
+                </g>
+                <!-- cue -->
+                <path d="M362 203.5 318 212" stroke="#e8c48a" stroke-width="3" stroke-linecap="round"/>
+                <path d="M340 207.8 318 212" stroke="#3a2412" stroke-width="3.4" stroke-linecap="round"/>
+              </g>
+              <rect x="312" y="128" width="172" height="152" rx="8" fill="url(#hScan)"/>
+              <text x="320" y="143" style="font-family: var(--br-font-sign); font-size: 9px" fill="#b8f24a">YOU 3</text>
+              <text x="476" y="143" text-anchor="end" style="font-family: var(--br-font-sign); font-size: 9px" fill="#ffc93c">CPU 2</text>
+              <text x="398" y="272" text-anchor="middle" style="font-family: var(--br-font-body); font-size: 9px; font-weight: 700; letter-spacing: 1.5px" fill="#e9fff8" opacity=".75">YOUR SHOT</text>
+              <path d="M318 134l56 0-52 90z" fill="#fff" opacity=".05"/>
+
+              <!-- control deck -->
+              <path d="M276 300h244l18 54H258Z" fill="url(#hDeck)"/>
+              <path d="M258 354h280v10H258z" fill="#121530"/>
+              <ellipse cx="326" cy="326" rx="14" ry="5" fill="#0a0c18"/>
+              <path d="M326 326l-4-18" stroke="#1a1205" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="321.5" cy="306" r="8" fill="#ff5d5d"/><circle cx="319" cy="303.5" r="2.4" fill="#fff" opacity=".5"/>
+              <g>
+                <ellipse cx="420" cy="328" rx="10" ry="5" fill="#6f9622"/><ellipse cx="420" cy="325" rx="10" ry="5" fill="#b8f24a"/>
+                <ellipse cx="448" cy="322" rx="10" ry="5" fill="#b38a1d"/><ellipse cx="448" cy="319" rx="10" ry="5" fill="#ffc93c"/>
+                <ellipse cx="476" cy="328" rx="10" ry="5" fill="#0f6f5c"/><ellipse cx="476" cy="325" rx="10" ry="5" fill="#1fd1ad"/>
+              </g>
+              <!-- coin door -->
+              <rect x="356" y="388" width="84" height="80" rx="6" fill="#0e1028" stroke="#2d3366" stroke-width="2"/>
+              <rect x="372" y="402" width="20" height="26" rx="3" fill="#ff5d5d" opacity=".9" class="br-anim-glow"/><rect x="404" y="402" width="20" height="26" rx="3" fill="#ff5d5d" opacity=".9" class="br-anim-glow"/>
+              <rect x="380" y="408" width="4" height="14" rx="2" fill="#2b0a0a"/><rect x="412" y="408" width="4" height="14" rx="2" fill="#2b0a0a"/>
+              <text x="398" y="452" text-anchor="middle" style="font-family: var(--br-font-sign); font-size: 10px" fill="#b8f24a" class="br-anim-blink">FREE PLAY</text>
+              <rect x="288" y="480" width="220" height="14" fill="#0e1028"/>
+            </g>
+
+            <!-- café table + mug + plant, right -->
+            <g>
+              <ellipse cx="664" cy="506" rx="70" ry="10" fill="#000" opacity=".45" filter="url(#hBlur)"/>
+              <rect x="659" y="400" width="10" height="96" fill="#2a2f5a"/>
+              <ellipse cx="664" cy="496" rx="36" ry="7" fill="#2a2f5a"/>
+              <ellipse cx="664" cy="398" rx="76" ry="13" fill="#323872"/>
+              <ellipse cx="664" cy="394" rx="76" ry="13" fill="#3d4488"/>
+              <!-- mug -->
+              <path d="M626 362h30v26a6 6 0 0 1-6 6h-18a6 6 0 0 1-6-6Z" fill="#ffc93c"/>
+              <path d="M656 368h5a7 7 0 0 1 0 14h-5" fill="none" stroke="#ffc93c" stroke-width="4"/>
+              <ellipse cx="641" cy="362" rx="15" ry="3.5" fill="#5a3112"/>
+              <g class="br-anim-steam" fill="none" stroke="#e9e4ff" stroke-width="2.5" stroke-linecap="round" opacity=".5">
+                <path d="M636 352c-5-6 5-10 0-17"/><path d="M646 354c-5-6 5-10 0-17"/>
+              </g>
+              <!-- paper sheet + pencil -->
+              <path d="M672 384l40-8 6 12-40 8z" fill="#e8e2cf"/>
+              <path d="M680 386l26-5" stroke="#9a9a9a" stroke-width="1.5"/>
+              <!-- plant -->
+              <path d="M724 472h28l-4 22h-20z" fill="#b8572a"/>
+              <path d="M738 472c-10-30-30-40-36-62 18 6 30 22 36 46 2-30 10-46 22-60 0 24-8 46-18 76" fill="#17a589"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Games ================= -->
+    <section class="br-section" id="games" aria-labelledby="games-h" style="padding-top:36px">
+      <div class="br-wrap">
+        <div class="br-sec-head" id="categories">
+          <div>
+            <p class="br-kicker">The machines</p>
+            <h2 class="br-h2" id="games-h">Pick a game</h2>
+          </div>
+          <div class="br-chips" role="group" aria-label="Filter games by category">
+            <button class="br-chip" type="button" data-br-chip="all" aria-pressed="true">All</button>
+            <button class="br-chip" type="button" data-br-chip="pool" aria-pressed="false">Pool &amp; skill</button>
+            <button class="br-chip" type="button" data-br-chip="arcade" aria-pressed="false">Arcade</button>
+            <button class="br-chip" type="button" data-br-chip="puzzle" aria-pressed="false">Puzzle</button>
+            <button class="br-chip" type="button" data-br-chip="soon" aria-pressed="false">Coming soon</button>
+          </div>
+        </div>
+        <p class="br-sr" role="status" aria-live="polite" data-br-status></p>
+
+        <div class="br-grid" data-br-grid>
+          <!-- Corner Pocket: playable -->
+          <a class="br-card br-card--feature" href="games/corner-pocket/index.html" data-br-card data-cat="pool" data-search="corner pocket 8-ball eight ball pool billiards snooker cue skill">
+            <span class="br-card__badge br-pill br-pill--play">
+              <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Play free
+            </span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 640 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <radialGradient id="fBg" cx=".5" cy=".1" r=".9"><stop offset="0" stop-color="#1c3a4a"/><stop offset="1" stop-color="#0b0f22"/></radialGradient>
+                  <radialGradient id="fFelt" cx=".5" cy=".45" r=".65"><stop offset="0" stop-color="#25c9a6"/><stop offset=".75" stop-color="#12917a"/><stop offset="1" stop-color="#0c6e5c"/></radialGradient>
+                  <linearGradient id="fWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8683a"/><stop offset="1" stop-color="#5a3016"/></linearGradient>
+                  <radialGradient id="fBall" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+                  <radialGradient id="fLamp" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#fff3c4" stop-opacity=".35"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>
+                </defs>
+                <rect width="640" height="380" fill="url(#fBg)"/>
+                <rect x="40" y="62" width="560" height="292" rx="26" fill="url(#fWood)"/>
+                <rect x="40" y="62" width="560" height="292" rx="26" fill="none" stroke="#c48552" stroke-width="2" opacity=".5"/>
+                <rect x="72" y="94" width="496" height="228" rx="4" fill="url(#fFelt)"/>
+                <!-- cushions -->
+                <g fill="#0e7a66"><path d="M88 94h214l-6 9H96Z"/><path d="M338 94h214l-8 9H344Z"/><path d="M88 322h214l-6-9H96Z"/><path d="M338 322h214l-8-9H344Z"/><path d="M72 110v196l9-8V118Z"/><path d="M568 110v196l-9-8V118Z"/></g>
+                <g fill="#050404">
+                  <circle cx="78" cy="100" r="15"/><circle cx="320" cy="92" r="13"/><circle cx="562" cy="100" r="15"/>
+                  <circle cx="78" cy="316" r="15"/><circle cx="320" cy="324" r="13"/><circle cx="562" cy="316" r="15"/>
+                </g>
+                <g fill="#f3dfb6"><circle cx="138" cy="78" r="3"/><circle cx="199" cy="78" r="3"/><circle cx="259" cy="78" r="3"/><circle cx="381" cy="78" r="3"/><circle cx="441" cy="78" r="3"/><circle cx="502" cy="78" r="3"/><circle cx="138" cy="338" r="3"/><circle cx="199" cy="338" r="3"/><circle cx="259" cy="338" r="3"/><circle cx="381" cy="338" r="3"/><circle cx="441" cy="338" r="3"/><circle cx="502" cy="338" r="3"/></g>
+                <ellipse cx="320" cy="208" rx="300" ry="150" fill="url(#fLamp)"/>
+                <!-- aim + ghost -->
+                <path d="M212 220 L414 194" stroke="#fff" stroke-width="2" stroke-dasharray="6 6" opacity=".75"/>
+                <circle cx="414" cy="194" r="12" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>
+                <path d="M436 196 L498 207" stroke="#b8f24a" stroke-width="3" stroke-linecap="round"/>
+                <!-- balls -->
+                <g>
+                  <ellipse cx="438" cy="208" rx="12" ry="5" fill="#000" opacity=".3"/>
+                  <circle cx="436" cy="197" r="12" fill="#ffc93c"/><circle cx="436" cy="197" r="5.5" fill="#fff"/><circle cx="436" cy="197" r="12" fill="url(#fBall)"/>
+                  <ellipse cx="482" cy="148" rx="12" ry="5" fill="#000" opacity=".3"/>
+                  <circle cx="480" cy="137" r="12" fill="#ff5d5d"/><circle cx="480" cy="137" r="5.5" fill="#fff"/><circle cx="480" cy="137" r="12" fill="url(#fBall)"/>
+                  <ellipse cx="502" cy="262" rx="12" ry="5" fill="#000" opacity=".3"/>
+                  <circle cx="500" cy="251" r="12" fill="#2f6bff"/><rect x="488" y="246" width="24" height="10" fill="#fff" opacity=".95"/><circle cx="500" cy="251" r="12" fill="none" stroke="#2f6bff" stroke-width="0"/><circle cx="500" cy="251" r="12" fill="url(#fBall)"/>
+                  <ellipse cx="362" cy="282" rx="12" ry="5" fill="#000" opacity=".3"/>
+                  <circle cx="360" cy="271" r="12" fill="#111"/><circle cx="360" cy="271" r="5.5" fill="#fff"/><circle cx="360" cy="271" r="12" fill="url(#fBall)"/>
+                  <ellipse cx="262" cy="150" rx="12" ry="5" fill="#000" opacity=".3"/>
+                  <circle cx="260" cy="139" r="12" fill="#7b4cd6"/><circle cx="260" cy="139" r="5.5" fill="#fff"/><circle cx="260" cy="139" r="12" fill="url(#fBall)"/>
+                  <ellipse cx="158" cy="280" rx="12" ry="5" fill="#000" opacity=".3"/>
+                  <circle cx="156" cy="269" r="12" fill="#ff8a3c"/><rect x="144" y="264" width="24" height="10" fill="#fff" opacity=".95"/><circle cx="156" cy="269" r="12" fill="url(#fBall)"/>
+                  <ellipse cx="214" cy="232" rx="12" ry="5" fill="#000" opacity=".3"/>
+                  <circle cx="212" cy="221" r="12" fill="#fbfaf5"/><circle cx="212" cy="221" r="12" fill="url(#fBall)"/>
+                </g>
+                <!-- cue -->
+                <path d="M196 223 L40 244" stroke="#e8c48a" stroke-width="7" stroke-linecap="round"/>
+                <path d="M120 233 L20 247" stroke="#3a2412" stroke-width="8" stroke-linecap="round"/>
+                <path d="M196 223 L188 224" stroke="#b8f24a" stroke-width="7" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <div>
+                <h3 class="br-card__title">Corner Pocket</h3>
+                <p class="br-card__desc">Arcade 8-ball pool. Practise solo, beat the computer on Easy, Medium or Hard, or play a friend on one screen.</p>
+              </div>
+              <span class="br-btn br-btn--sm" aria-hidden="true">Play now</span>
+            </div>
+          </a>
+
+          <!-- Paper Jam -->
+          <article class="br-card br-card--soon" data-br-card data-cat="arcade soon" data-search="paper jam photocopier office arcade coming soon">
+            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="320" height="200" fill="#1d2550"/>
+                <circle cx="250" cy="40" r="80" fill="#2a3470"/>
+                <rect x="70" y="102" width="150" height="70" rx="8" fill="#e8e2cf"/>
+                <rect x="70" y="102" width="150" height="14" rx="6" fill="#c9c2ac"/>
+                <rect x="84" y="124" width="70" height="10" rx="3" fill="#2a2f55"/>
+                <circle cx="190" cy="130" r="6" fill="#b8f24a"/><circle cx="204" cy="130" r="6" fill="#ff5d5d"/>
+                <rect x="60" y="168" width="170" height="10" rx="3" fill="#a9a28a"/>
+                <g transform="rotate(-14 150 70)"><rect x="118" y="52" width="58" height="42" rx="3" fill="#fff"/><path d="M126 64h40M126 72h34M126 80h38" stroke="#b7b7c8" stroke-width="3"/></g>
+                <g transform="rotate(18 228 56)"><rect x="204" y="36" width="46" height="34" rx="3" fill="#fff"/><path d="M211 46h30M211 53h24" stroke="#b7b7c8" stroke-width="3"/></g>
+                <g transform="rotate(-30 76 54)"><rect x="56" y="38" width="40" height="30" rx="3" fill="#fff"/></g>
+                <path d="M100 90l-8-8M186 90l10-10M146 100v-10" stroke="#ffc93c" stroke-width="4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <h3 class="br-card__title">Paper Jam</h3>
+              <p class="br-card__meta">Arcade · Coming soon</p>
+              <p class="br-card__desc">The copier has gone rogue. Catch every flying page before the boss walks in.</p>
+            </div>
+          </article>
+
+          <!-- Night Shift Darts -->
+          <article class="br-card br-card--soon" data-br-card data-cat="pool soon" data-search="night shift darts dartboard skill coming soon">
+            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="320" height="200" fill="#14243a"/>
+                <rect width="320" height="200" fill="#0d1a2c" opacity=".5"/>
+                <g transform="translate(160 104)">
+                  <circle r="86" fill="#0a0c18"/>
+                  <circle r="72" fill="#1a1205"/>
+                  <g>
+                    <path d="M0 0 L0 -72 A72 72 0 0 1 22.2 -68.5Z" fill="#ff5d5d"/><path d="M0 0 L42.3 -58.3 A72 72 0 0 1 58.3 -42.3Z" fill="#ff5d5d"/><path d="M0 0 L68.5 -22.2 A72 72 0 0 1 72 0Z" fill="#ff5d5d"/><path d="M0 0 L68.5 22.2 A72 72 0 0 1 58.3 42.3Z" fill="#ff5d5d"/><path d="M0 0 L42.3 58.3 A72 72 0 0 1 22.2 68.5Z" fill="#ff5d5d"/><path d="M0 0 L0 72 A72 72 0 0 1 -22.2 68.5Z" fill="#17a589"/><path d="M0 0 L-42.3 58.3 A72 72 0 0 1 -58.3 42.3Z" fill="#17a589"/><path d="M0 0 L-68.5 22.2 A72 72 0 0 1 -72 0Z" fill="#17a589"/><path d="M0 0 L-68.5 -22.2 A72 72 0 0 1 -58.3 -42.3Z" fill="#17a589"/><path d="M0 0 L-42.3 -58.3 A72 72 0 0 1 -22.2 -68.5Z" fill="#17a589"/>
+                  </g>
+                  <circle r="46" fill="none" stroke="#f1ead6" stroke-width="2"/>
+                  <circle r="30" fill="#1a1205" opacity=".55"/>
+                  <circle r="10" fill="#17a589"/><circle r="4.5" fill="#ff5d5d"/>
+                </g>
+                <g transform="rotate(-28 186 84)"><path d="M186 84h58" stroke="#c9c2ac" stroke-width="3"/><path d="M228 84l18-8v16z" fill="#b8f24a"/><path d="M186 84h12" stroke="#3a4180" stroke-width="5" stroke-linecap="round"/></g>
+                <g transform="rotate(-12 150 112)"><path d="M150 112h60" stroke="#c9c2ac" stroke-width="3"/><path d="M194 112l18-8v16z" fill="#ffc93c"/><path d="M150 112h12" stroke="#3a4180" stroke-width="5" stroke-linecap="round"/></g>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <h3 class="br-card__title">Night Shift Darts</h3>
+              <p class="br-card__meta">Pool &amp; skill · Coming soon</p>
+              <p class="br-card__desc">Steady hand, quick maths. A round of 501 against the clock before your break ends.</p>
+            </div>
+          </article>
+
+          <!-- Mug Run -->
+          <article class="br-card br-card--soon" data-br-card data-cat="arcade soon" data-search="mug run coffee desk runner arcade coming soon">
+            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="320" height="200" fill="#2b1d3f"/>
+                <circle cx="70" cy="40" r="60" fill="#3a2856"/>
+                <path d="M0 140h320v60H0z" fill="#8a5a33"/><path d="M0 140h320v8H0z" fill="#a8703f"/>
+                <g fill="#6e4424"><path d="M20 160h60v4H20zM120 176h80v4h-80zM230 160h70v4h-70z"/></g>
+                <path d="M30 130h-30M44 120H8M36 110H16" stroke="#ffc93c" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+                <path d="M60 92h44v40a8 8 0 0 1-8 8H68a8 8 0 0 1-8-8Z" fill="#f4f1e8"/>
+                <path d="M104 100h7a10 10 0 0 1 0 20h-7" fill="none" stroke="#f4f1e8" stroke-width="6"/>
+                <ellipse cx="82" cy="92" rx="22" ry="5" fill="#5a3112"/>
+                <rect x="66" y="108" width="32" height="10" rx="3" fill="#17a589"/>
+                <path d="M70 84c-6-8 6-12 0-22M90 84c-6-8 6-12 0-22" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".5"/>
+                <g transform="translate(196 110)"><rect width="66" height="18" rx="5" fill="#ff5d5d"/><rect y="18" width="66" height="12" rx="3" fill="#3a2856"/><rect x="6" y="-4" width="50" height="6" rx="3" fill="#c94545"/></g>
+                <rect x="276" y="96" width="30" height="44" rx="3" fill="#b8f24a"/><rect x="282" y="104" width="18" height="4" fill="#11200a"/>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <h3 class="br-card__title">Mug Run</h3>
+              <p class="br-card__meta">Arcade · Coming soon</p>
+              <p class="br-card__desc">Slide a full mug down the longest desk in the building. Don't spill a drop.</p>
+            </div>
+          </article>
+
+          <!-- Elevator Pitch -->
+          <article class="br-card br-card--soon" data-br-card data-cat="puzzle soon" data-search="elevator pitch lift sorting puzzle coming soon">
+            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="320" height="200" fill="#1b2a2c"/>
+                <rect x="84" y="18" width="152" height="182" rx="6" fill="#2c3d40"/>
+                <rect x="132" y="26" width="56" height="22" rx="4" fill="#0a0c18"/>
+                <text x="160" y="43" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="15" font-weight="900" fill="#ffc93c">12</text>
+                <path d="M118 37l8-6v12zM202 37l-8-6v12z" fill="#b8f24a"/>
+                <rect x="98" y="58" width="124" height="142" fill="#0f1a1c"/>
+                <rect x="98" y="58" width="58" height="142" fill="#8fa6aa"/><rect x="164" y="58" width="58" height="142" fill="#8fa6aa"/>
+                <rect x="156" y="58" width="8" height="142" fill="#0f1a1c"/>
+                <circle cx="160" cy="100" r="13" fill="#ffc93c"/><path d="M140 160c2-26 10-40 20-40s18 14 20 40z" fill="#ffc93c"/>
+                <circle cx="128" cy="108" r="11" fill="#ff5d5d"/><path d="M110 168c2-22 8-34 18-34s16 12 18 34z" fill="#ff5d5d"/>
+                <circle cx="194" cy="106" r="11" fill="#17a589"/><path d="M176 168c2-22 8-34 18-34s16 12 18 34z" fill="#17a589"/>
+                <path d="M98 58h58v142H98z" fill="#8fa6aa" opacity=".55"/>
+                <rect x="248" y="100" width="20" height="40" rx="4" fill="#2c3d40"/><circle cx="258" cy="112" r="5" fill="#b8f24a"/><circle cx="258" cy="128" r="5" fill="#46595c"/>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <h3 class="br-card__title">Elevator Pitch</h3>
+              <p class="br-card__meta">Puzzle · Coming soon</p>
+              <p class="br-card__desc">Twelve floors, one lift, everyone late. Plan the perfect run of stops.</p>
+            </div>
+          </article>
+
+          <!-- Last Shop Standing (wide) -->
+          <article class="br-card br-card--soon br-card--wide" data-br-card data-cat="puzzle soon" data-search="last shop standing corner shop management strategy tycoon coming soon">
+            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 640 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <linearGradient id="lsSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1233"/><stop offset="1" stop-color="#2b2361"/></linearGradient>
+                  <radialGradient id="lsGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe7a1" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a1" stop-opacity="0"/></radialGradient>
+                </defs>
+                <rect width="640" height="200" fill="url(#lsSky)"/>
+                <g fill="#fff" opacity=".6"><circle cx="40" cy="26" r="1.4"/><circle cx="120" cy="44" r="1"/><circle cx="560" cy="30" r="1.4"/><circle cx="610" cy="60" r="1"/><circle cx="470" cy="18" r="1"/></g>
+                <!-- rival chain store, dim -->
+                <rect x="400" y="40" width="240" height="140" fill="#161a3b"/>
+                <rect x="420" y="60" width="200" height="22" fill="#232856"/>
+                <g fill="#232856"><rect x="420" y="96" width="56" height="40"/><rect x="492" y="96" width="56" height="40"/><rect x="564" y="96" width="56" height="40"/></g>
+                <!-- neighbour, left -->
+                <rect x="0" y="54" width="150" height="126" fill="#1a1f45"/>
+                <g fill="#ffc93c" opacity=".35"><rect x="20" y="76" width="22" height="26"/><rect x="62" y="76" width="22" height="26"/><rect x="104" y="76" width="22" height="26"/></g>
+                <!-- the corner shop -->
+                <ellipse cx="275" cy="160" rx="170" ry="70" fill="url(#lsGlow)"/>
+                <rect x="160" y="34" width="230" height="146" fill="#2c2350"/>
+                <rect x="160" y="34" width="230" height="30" fill="#ffc93c"/>
+                <text x="275" y="55" text-anchor="middle" style="font-family: var(--br-font-sign); font-size: 16px" fill="#1a1205">CORNER SHOP</text>
+                <g>
+                  <path d="M152 64h246l-8 26H160Z" fill="#f4f1e8"/>
+                  <path d="M160 64h24l-4 26h-20ZM208 64h24l-3 26h-22ZM256 64h24l-1 26h-22ZM304 64h24v26h-22ZM352 64h24l2 26h-22Z" fill="#17a589"/>
+                </g>
+                <rect x="174" y="100" width="128" height="72" rx="3" fill="#ffe7a1"/>
+                <g fill="#c9772f"><rect x="182" y="120" width="112" height="3"/><rect x="182" y="144" width="112" height="3"/></g>
+                <g><rect x="186" y="106" width="10" height="14" fill="#ff5d5d"/><rect x="200" y="108" width="12" height="12" fill="#17a589"/><rect x="216" y="104" width="8" height="16" fill="#6e5ce6"/><rect x="230" y="108" width="16" height="12" fill="#ff8a3c"/><rect x="252" y="106" width="10" height="14" fill="#ff5d5d"/><rect x="268" y="104" width="22" height="16" fill="#b8f24a"/>
+                   <rect x="186" y="130" width="16" height="14" fill="#2f6bff"/><rect x="208" y="132" width="10" height="12" fill="#ffc93c"/><rect x="224" y="128" width="20" height="16" fill="#17a589"/><rect x="250" y="130" width="12" height="14" fill="#ff5d5d"/><rect x="268" y="132" width="20" height="12" fill="#6e5ce6"/></g>
+                <rect x="314" y="100" width="62" height="80" rx="2" fill="#1a1435"/>
+                <rect x="322" y="110" width="46" height="18" rx="4" fill="#b8f24a"/>
+                <text x="345" y="123" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="10" font-weight="900" fill="#11200a">OPEN</text>
+                <circle cx="364" cy="146" r="3" fill="#ffc93c"/>
+                <!-- street lamp -->
+                <rect x="96" y="70" width="5" height="110" fill="#2a2f5a"/><path d="M98 72h26" stroke="#2a2f5a" stroke-width="5"/><path d="M114 74h20l-4 10h-12z" fill="#ffe7a1"/>
+                <rect y="180" width="640" height="20" fill="#0a0c18"/>
+                <path d="M0 186h640" stroke="#1c2042" stroke-width="2" stroke-dasharray="20 14"/>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <h3 class="br-card__title">Last Shop Standing</h3>
+              <p class="br-card__meta">Shop management · Coming soon</p>
+              <p class="br-card__desc">Run the last corner shop on the street. Stock the shelves, set your prices and outlast the megastore across the road.</p>
+            </div>
+          </article>
+
+          <!-- Stack Attack -->
+          <article class="br-card br-card--soon" data-br-card data-cat="puzzle soon" data-search="stationery stack tidy desk drawer puzzle blocks coming soon">
+            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="320" height="200" fill="#2d2a1a"/>
+                <rect x="70" y="30" width="180" height="160" rx="6" fill="#4a3a22"/>
+                <rect x="80" y="40" width="160" height="144" rx="3" fill="#1e1a10"/>
+                <g>
+                  <rect x="84" y="148" width="74" height="32" rx="3" fill="#ffc93c"/>
+                  <rect x="162" y="148" width="74" height="32" rx="3" fill="#17a589"/>
+                  <rect x="84" y="112" width="38" height="32" rx="3" fill="#ff5d5d"/>
+                  <rect x="126" y="112" width="110" height="32" rx="3" fill="#b8f24a"/>
+                  <rect x="84" y="76" width="74" height="32" rx="3" fill="#6e5ce6"/>
+                  <rect x="198" y="76" width="38" height="32" rx="3" fill="#ff8a3c"/>
+                </g>
+                <g opacity=".95"><rect x="150" y="12" width="74" height="32" rx="3" fill="#f4f1e8"/><path d="M160 22h54M160 32h40" stroke="#c9c2ac" stroke-width="3"/></g>
+                <path d="M187 50v14m-6-6 6 6 6-6" stroke="#f4f1e8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <h3 class="br-card__title">Desk Drawer</h3>
+              <p class="br-card__meta">Puzzle · Coming soon</p>
+              <p class="br-card__desc">Staplers, notepads, a rogue hole punch. Pack the drawer so it actually shuts.</p>
+            </div>
+          </article>
+          <!-- Swivel Chair Grand Prix -->
+          <article class="br-card br-card--soon" data-br-card data-cat="arcade soon" data-search="swivel chair grand prix racing office arcade coming soon">
+            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
+            <div class="br-card__screen">
+              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="320" height="200" fill="#1a2140"/>
+                <path d="M0 130 320 110v90H0z" fill="#2a3160"/>
+                <g stroke="#f4f1e8" stroke-width="4" stroke-dasharray="18 14" opacity=".5"><path d="M0 168 320 150"/></g>
+                <g fill="#f4f1e8"><rect x="270" y="58" width="10" height="10"/><rect x="290" y="58" width="10" height="10"/><rect x="280" y="68" width="10" height="10"/><rect x="300" y="68" width="10" height="10"/><rect x="270" y="78" width="10" height="10"/><rect x="290" y="78" width="10" height="10"/></g>
+                <rect x="266" y="56" width="3" height="80" fill="#a7aac4"/>
+                <path d="M40 112h-36M52 126H14M46 98H22" stroke="#b8f24a" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+                <g transform="translate(120 52)">
+                  <rect x="22" y="0" width="54" height="62" rx="14" fill="#ff5d5d"/>
+                  <rect x="14" y="58" width="74" height="18" rx="9" fill="#c94545"/>
+                  <rect x="46" y="76" width="8" height="26" fill="#3a4180"/>
+                  <path d="M10 106h80" stroke="#3a4180" stroke-width="6" stroke-linecap="round"/>
+                  <circle cx="12" cy="112" r="7" fill="#0a0c18"/><circle cx="50" cy="114" r="7" fill="#0a0c18"/><circle cx="88" cy="112" r="7" fill="#0a0c18"/>
+                  <circle cx="58" cy="-14" r="14" fill="#ffc93c"/>
+                  <path d="M46 -6c4 8 20 8 24 0" stroke="#1a1205" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                </g>
+              </svg>
+            </div>
+            <div class="br-card__body">
+              <h3 class="br-card__title">Swivel Chair Grand Prix</h3>
+              <p class="br-card__meta">Arcade · Coming soon</p>
+              <p class="br-card__desc">Three laps of the open-plan office. Mind the water cooler on turn two.</p>
+            </div>
+          </article>
+        </div>
+        <p class="br-empty" data-br-empty>No games match that search yet. <button type="button" data-br-reset>Show all games</button></p>
+      </div>
+    </section>
+
+    <!-- ================= Ad slot ================= -->
+    <div class="br-wrap">
+      <aside class="br-ad br-ad--leader" aria-label="Advertising space">
+        <strong>Advertising space</strong>
+        <span>Reserved for a future sponsor. Ads are how Breakroom Arcade stays free to play.</span>
+      </aside>
+    </div>
+
+    <!-- ================= New ================= -->
+    <section class="br-section" id="new" aria-labelledby="new-h">
+      <div class="br-wrap br-new">
+        <div class="br-new__panel br-new__panel--now br-reveal">
+          <p class="br-kicker">Just opened</p>
+          <h2 class="br-h2" id="new-h">Corner Pocket is on the floor</h2>
+          <p class="br-lede">Our first machine is switched on and free to play. Here is what is in the rack.</p>
+          <ul class="br-ticks">
+            <li>Arcade 8-ball rules, explained in plain English</li>
+            <li>A computer opponent on Easy, Medium and Hard</li>
+            <li>Local two-player on one screen, plus a pressure-free practice table</li>
+            <li>Drag-to-shoot aiming, or a power slider and Shoot button</li>
+          </ul>
+          <a class="br-btn" href="games/corner-pocket/index.html">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+            Rack 'em up
+          </a>
+        </div>
+        <div class="br-new__panel br-new__panel--next br-reveal">
+          <p class="br-kicker">Next on the list</p>
+          <h3 class="br-h3" style="font-size:26px">Last Shop Standing</h3>
+          <p>A cosy corner-shop management game we are building next. It is not playable yet, and we will not pretend otherwise. When it is ready, it will appear right here.</p>
+          <svg class="br-new__art" viewBox="0 0 220 120" aria-hidden="true">
+            <rect x="20" y="20" width="180" height="96" rx="4" fill="#2c2350"/>
+            <rect x="20" y="20" width="180" height="20" fill="#ffc93c"/>
+            <path d="M14 40h192l-6 18H20Z" fill="#f4f1e8"/>
+            <path d="M20 40h20l-3 18H20ZM60 40h20l-2 18H60ZM100 40h20v18h-20ZM140 40h20l2 18h-20ZM180 40h20l6 18h-23Z" fill="#17a589"/>
+            <rect x="32" y="66" width="98" height="44" rx="3" fill="#ffe7a1"/>
+            <rect x="142" y="66" width="46" height="50" rx="2" fill="#1a1435"/>
+            <rect x="148" y="72" width="34" height="12" rx="3" fill="#b8f24a"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Why Breakroom ================= -->
+    <section class="br-section" id="why" aria-labelledby="why-h" style="padding-top:20px">
+      <div class="br-wrap br-why">
+        <div>
+          <p class="br-kicker">Why Breakroom</p>
+          <h2 class="br-h2" id="why-h">Built for the ten minutes you actually have</h2>
+          <p class="br-lede">No launcher, no account, no grind. Open a tab, play a frame, get back to it.</p>
+          <div class="br-why__art" aria-hidden="true">
+            <svg viewBox="0 0 360 200">
+              <rect x="0" y="150" width="360" height="12" rx="6" fill="#1b1f38"/>
+              <g transform="translate(70 40)">
+                <path d="M0 18h76v78a14 14 0 0 1-14 14H14A14 14 0 0 1 0 96Z" fill="#ffc93c"/>
+                <path d="M76 34h10a20 20 0 0 1 0 40H76" fill="none" stroke="#ffc93c" stroke-width="10"/>
+                <ellipse cx="38" cy="18" rx="38" ry="7" fill="#5a3112"/>
+                <rect x="14" y="48" width="48" height="26" rx="8" fill="#1a1205"/>
+                <rect x="20" y="53" width="13" height="16" rx="2" fill="#1a1205" stroke="#ffc93c" stroke-width="3"/>
+                <circle cx="46" cy="64" r="4" fill="#ffc93c"/>
+                <g class="br-anim-steam" fill="none" stroke="#a7aac4" stroke-width="4" stroke-linecap="round" opacity=".5"><path d="M24 4c-8-10 8-16 0-28"/><path d="M50 4c-8-10 8-16 0-28"/></g>
+              </g>
+              <g transform="translate(250 92)">
+                <circle r="46" fill="#121528" stroke="#17a589" stroke-width="6"/>
+                <path d="M0 0V-30" stroke="#f4f1e8" stroke-width="5" stroke-linecap="round"/>
+                <path d="M0 0 20 12" stroke="#b8f24a" stroke-width="5" stroke-linecap="round"/>
+                <path d="M0-46A46 46 0 0 1 40 23L0 0Z" fill="#17a589" opacity=".25"/>
+                <circle r="5" fill="#f4f1e8"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <ul class="br-why__list">
+          <li class="br-why__item br-reveal">
+            <span class="br-why__icon" aria-hidden="true">
+              <svg viewBox="0 0 34 34"><path d="M19 3 7 19h9l-2 12 12-16h-9z" fill="#b8f24a" stroke="#b8f24a" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            </span>
+            <div><h3 class="br-h3">Instant play</h3><p>Games run straight in your browser. Nothing to download, install or update, and no account to make before you can take a shot.</p></div>
+          </li>
+          <li class="br-why__item br-reveal">
+            <span class="br-why__icon" aria-hidden="true">
+              <svg viewBox="0 0 34 34"><circle cx="17" cy="18" r="12" fill="none" stroke="#ffc93c" stroke-width="3"/><path d="M17 11v7l5 3" stroke="#ffc93c" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M13 3h8" stroke="#ffc93c" stroke-width="3" stroke-linecap="round"/></svg>
+            </span>
+            <div><h3 class="br-h3">Short sessions for your break</h3><p>Everything is designed to be picked up and put down. A frame of pool fits nicely between the kettle boiling and the next meeting.</p></div>
+          </li>
+          <li class="br-why__item br-reveal">
+            <span class="br-why__icon" aria-hidden="true">
+              <svg viewBox="0 0 34 34"><rect x="4" y="7" width="26" height="20" rx="4" fill="none" stroke="#1fd1ad" stroke-width="3"/><path d="m11 17 4 4 8-8" stroke="#1fd1ad" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <div><h3 class="br-h3">Fair ads</h3><p>Breakroom is paid for by advertising, not by your wallet. Ads stay in clearly marked spaces around the game, never on top of the table mid-shot.</p></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= About + contact ================= -->
+    <section class="br-section" id="about" aria-labelledby="about-h" style="padding-top:24px">
+      <div class="br-wrap br-about">
+        <div>
+          <p class="br-kicker">About</p>
+          <h2 class="br-h2" id="about-h">A small arcade with the lights left on</h2>
+          <p>Breakroom Arcade is an independent collection of free browser games, in the spirit of the web arcades many of us grew up on. We make original games that are quick to learn, fair to play and fun in short bursts. Corner Pocket is the first cabinet. More are on the way, and we will only add them to the floor once they are ready to play.</p>
+          <p id="privacy"><strong style="color:var(--br-text)">Privacy.</strong> Games keep small preferences, such as your favourites and settings, in your own browser. A full privacy policy will be published here before any advertising goes live.</p>
+          <p id="terms"><strong style="color:var(--br-text)">Terms.</strong> Breakroom games are free to play for personal fun. Full terms of use will be published here alongside the privacy policy.</p>
+        </div>
+        <div class="br-note" id="contact">
+          <h3 class="br-h3">Contact</h3>
+          <p>Found a bug, got an idea for a game, or interested in the advertising space? A proper contact form is coming soon. Until then, keep an eye on this page for how to reach the team.</p>
+          <p style="margin-top:16px"><a class="br-btn br-btn--ghost br-btn--sm" href="#games">Back to the games</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= Footer ================= -->
+  <footer class="br-footer">
+    <div class="br-wrap">
+      <div class="br-footer__grid">
+        <div class="br-footer__brand">
+          <a class="br-logo" href="index.html" aria-label="Breakroom Arcade home">
+            <svg class="br-logo__tile" viewBox="0 0 40 40" aria-hidden="true">
+              <rect x="3.5" y="5" width="36" height="35" rx="10" fill="#17a589"/>
+              <rect x="1" y="1" width="36" height="36" rx="10" fill="#ffc93c"/>
+              <rect x="9.5" y="7" width="5" height="22" rx="2.5" fill="#1a1205"/>
+              <circle cx="19.5" cy="22.5" r="6" fill="none" stroke="#1a1205" stroke-width="5"/>
+              <circle cx="31.4" cy="27" r="2.8" fill="#1a1205"/>
+            </svg>
+            <span class="br-logo__word"><span class="br-logo__name">breakroom</span><span class="br-logo__sub">ARCADE</span></span>
+          </a>
+          <p>Free browser games for short breaks. Original games, no downloads, no sign-up, funded by fair ads.</p>
+        </div>
+        <div>
+          <h2>Play</h2>
+          <ul>
+            <li><a href="games/corner-pocket/index.html">Corner Pocket</a></li>
+            <li><a href="#games">All games</a></li>
+            <li><a href="#new">New and upcoming</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Breakroom</h2>
+          <ul>
+            <li><a href="#about">About</a></li>
+            <li><a href="#why">Why Breakroom</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Legal</h2>
+          <ul>
+            <li><a href="#privacy">Privacy</a></li>
+            <li><a href="#terms">Terms</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="br-footer__base">
+        <span>&copy; 2026 Breakroom Arcade</span>
+        <span>Free to play. Made for coffee breaks.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>
