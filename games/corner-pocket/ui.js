@@ -48,6 +48,29 @@
   if (DIFFS.indexOf(prefs.difficulty) < 0) prefs.difficulty = 'medium';
   if (CUES.indexOf(prefs.cue) < 0) prefs.cue = 'neon';
   if (typeof prefs.sound !== 'boolean') prefs.sound = true;
+  var GAMES = ['8ball', '9ball'], GUIDES = ['full', 'standard', 'pro'], CLOCKS = [0, 15, 30, 45, 60];
+  if (GAMES.indexOf(prefs.game) < 0) prefs.game = '8ball';
+  if (GUIDES.indexOf(prefs.guide) < 0) prefs.guide = 'standard';
+  if (CLOCKS.indexOf(prefs.clock) < 0) prefs.clock = 45;
+
+  /* local career stats + XP (this browser only) */
+  var STATS_KEY = 'cornerPocket.stats.v1';
+  function loadStats() {
+    var s = {};
+    try { s = JSON.parse(window.localStorage.getItem(STATS_KEY) || '{}') || {}; } catch (e) { s = {}; }
+    var d = { xp: 0, played: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0, pots: 0, fouls: 0, bestRun: 0, banks: 0, combos: 0,
+      vs: { easy: [0, 0], medium: [0, 0], hard: [0, 0] }, nineWins: 0, breakNines: 0, bestClear: 0, clears: 0 };
+    for (var k in d) if (!(k in s) || typeof s[k] !== typeof d[k]) s[k] = d[k];
+    ['easy', 'medium', 'hard'].forEach(function (k) { if (!Array.isArray(s.vs[k])) s.vs[k] = [0, 0]; });
+    return s;
+  }
+  var stats = loadStats();
+  function saveStats() { try { window.localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (e) { /* storage blocked */ } }
+  // level n needs 150 * n * (n + 1) / 2 XP in total
+  function levelOf(xp) { var n = 1; while (150 * n * (n + 1) / 2 <= xp) n++; return n; }
+  function levelFloor(n) { return 150 * (n - 1) * n / 2; }
+  var RANKS = ['Rookie', 'Regular', 'Hustler', 'Shark', 'Pro', 'Master', 'Legend'];
+  function rankOf(lv) { return RANKS[Math.min(RANKS.length - 1, Math.floor((lv - 1) / 3))]; }
 
   var DEFAULT_NAMES = { me: 'You', l0: 'Alex', l1: 'Sam' };
   var DEFAULT_AVATARS = { me: 0, l0: 1, l1: 4 };
@@ -77,7 +100,10 @@
     check: ico('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'),
     arrow: ico('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     hand: ico('<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.4 6-6 6-2.5 0-4-1.2-5.4-3.4L4 13.6a1.5 1.5 0 0 1 2.5-1.6L8 14"/>'),
-    info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1" class="f"/>')
+    info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1" class="f"/>'),
+    gear: ico('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/>'),
+    chart: ico('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    clock: ico('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>')
   };
 
   /* ------------------------------------------------------------------ */
@@ -231,6 +257,8 @@
   var S = null;               /* last engine state snapshot */
   var ui = {
     mode: prefs.mode, difficulty: prefs.difficulty, cue: prefs.cue, sound: prefs.sound,
+    game: prefs.game, guide: prefs.guide, clock: prefs.clock, clockState: null, match: null, breaker: 0,
+    gameRec: { pots: 0, fouls: 0, bestRun: 0, banks: 0, combos: 0, counted: false },
     slider: 0.75, livePower: null, spin: { x: 0, y: 0 }, shots: 0, started: false,
     lastPhase: null, overDelay: null
   };
@@ -292,7 +320,15 @@
     '<div class="cp-seg cp-seg-diff" role="group" aria-label="Computer difficulty">' +
     segBtn('diff', 'easy', 'Easy') + segBtn('diff', 'medium', 'Medium') + segBtn('diff', 'hard', 'Hard') +
     '</div>' +
+    '<div class="cp-seg cp-seg-game" role="group" aria-label="Game type">' +
+    segBtn('game', '8ball', '8-ball') + segBtn('game', '9ball', '9-ball') +
+    '</div>' +
     '<div class="cp-bar-spacer"></div>' +
+    '<div class="cp-pop-anchor">' +
+    '<button type="button" class="cp-btn cp-icon-btn cp-set-btn" aria-haspopup="true" aria-expanded="false" title="Table settings" aria-label="Table settings">' + ICON.gear + '</button>' +
+    '<div class="cp-pop cp-set-pop" role="dialog" aria-label="Table settings" hidden></div>' +
+    '</div>' +
+    '<button type="button" class="cp-btn cp-icon-btn cp-stats-btn" title="Your stats" aria-label="Your stats">' + ICON.chart + '</button>' +
     '<div class="cp-pop-anchor">' +
     '<button type="button" class="cp-btn cp-cue-btn" aria-haspopup="true" aria-expanded="false" title="Cue style"><span class="cp-cue-swatch"></span><span class="cp-btn-label">Cue</span>' + ICON.chevron + '</button>' +
     '<div class="cp-pop cp-cue-pop" role="menu" aria-label="Cue style" hidden></div>' +
@@ -333,6 +369,7 @@
     '<div class="cp-layer cp-start" hidden></div>' +
     '<div class="cp-layer cp-over" hidden></div>' +
     '<div class="cp-layer cp-modal-layer cp-help" hidden></div>' +
+    '<div class="cp-layer cp-modal-layer cp-stats" hidden></div>' +
     '<div class="cp-layer cp-modal-layer cp-confirm" hidden></div>' +
     '<div class="cp-pop cp-avatar-pop" role="dialog" aria-label="Choose an avatar" hidden></div>' +
     '<canvas class="cp-confetti" aria-hidden="true"></canvas>' +
@@ -377,7 +414,7 @@
     try {
       game = window.CornerPocket.createGame({
         canvas: canvas, mode: ui.mode, difficulty: ui.difficulty, cueStyle: ui.cue,
-        players: playersArg(), sound: ui.sound
+        players: playersArg(), sound: ui.sound, game: ui.game, guide: ui.guide, shotClock: ui.clock
       });
     } catch (e) {
       if (window.console) console.error('[Corner Pocket UI] createGame failed', e);
@@ -390,35 +427,44 @@
     game.on('pot', onPot);
     game.on('power', onPower);
     game.on('gameOver', onGameOver);
+    game.on('clock', onClock);
+    game.on('callout', onCallout);
+    game.on('run', onRun);
     call('setPower', ui.slider);
     if (typeof game.setSpin !== 'function') spinBtn.hidden = true;
     var st = call('getState');
     if (st && st.phase) onState(st);
   }
 
-  function startGame(mode, difficulty) {
+  function startGame(mode, difficulty, gameType, rematch) {
+    if (mode && mode !== ui.mode) ui.match = null;
+    if (difficulty && difficulty !== ui.difficulty) ui.match = null;
+    if (gameType && gameType !== ui.game) ui.match = null;
     if (mode) ui.mode = mode;
     if (difficulty) ui.difficulty = difficulty;
-    prefs.mode = ui.mode; prefs.difficulty = ui.difficulty; savePrefs();
-    ui.shots = 0;
+    if (gameType) ui.game = gameType;
+    prefs.mode = ui.mode; prefs.difficulty = ui.difficulty; prefs.game = ui.game; savePrefs();
+    if (!rematch) { ui.match = null; ui.breaker = 0; }
+    ui.shots = 0; ui.gameRec = { pots: 0, fouls: 0, bestRun: 0, banks: 0, combos: 0, counted: false };
     hideOver();
     hideLayer('.cp-call');
     clearTimeout(ui.overDelay);
     root.setAttribute('data-mode', ui.mode);
     syncBar();
     renderCards();
-    call('newGame', { mode: ui.mode, difficulty: ui.difficulty, players: playersArg() });
+    call('newGame', { mode: ui.mode, difficulty: ui.difficulty, players: playersArg(), game: ui.game, guide: ui.guide, shotClock: ui.clock, breaker: ui.mode === 'practice' ? 0 : ui.breaker });
     call('setPower', ui.slider);
     if (ui.spin.x || ui.spin.y) call('setSpin', ui.spin.x, ui.spin.y);
+    syncPause();
     var st = call('getState');
     if (st && st.phase) onState(st);
     layout();
   }
 
-  function guardedStart(mode, difficulty) {
+  function guardedStart(mode, difficulty, gameType) {
     if (inProgress()) {
-      confirmDialog('Start a new game?', 'The current rack will be lost.', 'New game', function () { startGame(mode, difficulty); });
-    } else startGame(mode, difficulty);
+      confirmDialog('Start a new game?', 'The current rack will be lost.', 'New game', function () { startGame(mode, difficulty, gameType); });
+    } else startGame(mode, difficulty, gameType);
   }
 
   /* ------------------------------------------------------------------ */
@@ -435,6 +481,7 @@
     else if (st.phase === 'moving' && (!prev || prev.phase !== 'moving')) ui.shots++;
     if (st.phase !== 'pulling' && st.phase !== 'cpuThinking' && ui.livePower != null) { ui.livePower = null; paintMeter(); }
     root.setAttribute('data-phase', st.phase || '');
+    if (st.phase === 'ballInHand' && st.cueMove && isHumanTurn(st)) ui.movedHint = true;
     renderCards();
     renderVs();
     renderHint();
@@ -455,13 +502,44 @@
     dup.forEach(function (t) { t.parentNode.removeChild(t); });
     toast(m.text, m.kind || 'info');
   }
+  /* is engine player i the person whose stats this browser keeps? */
+  function tracked(i) { return ui.mode === 'practice' ? i === 0 : (ui.mode === 'cpu' && i === 0); }
+  function onClock(c) {
+    if (!c) return;
+    ui.clockState = c;
+    paintClock();
+  }
+  function paintClock() {
+    var c = ui.clockState;
+    for (var i = 0; i < 2; i++) {
+      var card = $('.cp-card-' + i);
+      if (!card) continue;
+      var on = !!c && !c.off && c.total > 0 && c.turn === i && !c.cpu && S && S.phase !== 'gameOver';
+      card.classList.toggle('is-timed', on);
+      card.classList.toggle('is-hurry', on && c.left <= 10);
+      card.style.setProperty('--cp-clock', on ? String(clamp(c.left / c.total, 0, 1)) : '1');
+      var lab = $('.cp-clock-num', card);
+      if (lab) lab.textContent = on ? String(Math.ceil(c.left)) : '';
+    }
+  }
+  function onCallout(c) {
+    if (!c || !tracked(c.by)) return;
+    if (/bank/i.test(c.text)) ui.gameRec.banks++;
+    if (/combo/i.test(c.text)) ui.gameRec.combos++;
+  }
+  function onRun(r) {
+    if (!r || !tracked(r.by)) return;
+    ui.gameRec.bestRun = Math.max(ui.gameRec.bestRun, r.run);
+  }
   function onFoul(f) {
     if (!f) return;
+    if (tracked(f.by)) ui.gameRec.fouls++;
     var card = $('.cp-card-' + (f.by === 1 ? 1 : 0));
     if (card && !reducedMotion) { card.classList.remove('is-fouled'); void card.offsetWidth; card.classList.add('is-fouled'); }
   }
   function onPot(p) {
     if (!p) return;
+    if (tracked(p.by)) ui.gameRec.pots++;
     window.setTimeout(function () {
       $all('.cp-card .cp-ball[data-n="' + p.ball + '"]').forEach(function (b) {
         b.classList.remove('is-popping'); void b.offsetWidth; b.classList.add('is-popping');
@@ -475,8 +553,49 @@
   }
   var overInfo = { winner: null, reason: '' };
   function onGameOver(g) {
-    overInfo = { winner: g ? g.winner : null, reason: g && g.reason ? g.reason : '' };
+    overInfo = { winner: g ? g.winner : null, reason: g && g.reason ? g.reason : '', code: g ? g.code : '' };
+    overInfo.xp = recordResult(overInfo.winner, overInfo.code);
+    if (ui.mode !== 'practice' && overInfo.winner != null) {
+      ui.match = ui.match || { score: [0, 0] };
+      ui.match.score[overInfo.winner]++;
+    }
+    paintClock();
     scheduleOver(overInfo.winner, overInfo.reason);
+  }
+  /* bank the finished rack into the local stats; returns the XP breakdown for the result sheet */
+  function recordResult(w, code) {
+    var r = ui.gameRec;
+    if (!r || r.counted) return null;
+    r.counted = true;
+    var before = stats.xp, lines = [];
+    function add(label, n) { if (n > 0) { lines.push([label, n]); stats.xp += n; } }
+    stats.pots += r.pots; stats.fouls += r.fouls; stats.banks += r.banks; stats.combos += r.combos;
+    stats.bestRun = Math.max(stats.bestRun, r.bestRun);
+    if (ui.mode === 'practice') {
+      if (code === 'cleared') {
+        stats.clears++;
+        if (!stats.bestClear || ui.shots < stats.bestClear) stats.bestClear = ui.shots;
+        add('Table cleared', 60);
+      }
+      add('Balls potted', r.pots * 3);
+    } else if (ui.mode === 'cpu') {
+      var mult = { easy: 1, medium: 1.6, hard: 2.4 }[ui.difficulty] || 1, won = w === 0;
+      stats.played++;
+      if (won) {
+        stats.wins++; stats.streak++; stats.bestStreak = Math.max(stats.bestStreak, stats.streak); stats.vs[ui.difficulty][0]++;
+        if (ui.game === '9ball') stats.nineWins++;
+        if (code === 'nine-break') stats.breakNines++;
+        add('Win vs ' + cap(ui.difficulty) + ' computer', Math.round(100 * mult));
+        if (stats.streak >= 2) add('Win streak x' + stats.streak, Math.min(5, stats.streak) * 10);
+      } else { stats.losses++; stats.streak = 0; stats.vs[ui.difficulty][1]++; add('Good game', 20); }
+      add('Balls potted', r.pots * 5);
+      add('Bank shots and combos', (r.banks + r.combos) * 10);
+      if (r.bestRun >= 3) add('Best run (' + r.bestRun + ')', r.bestRun * 5);
+    } else {
+      add('Local match played', 15);
+    }
+    saveStats();
+    return { lines: lines, before: before, after: stats.xp };
   }
 
   /* ------------------------------------------------------------------ */
@@ -488,7 +607,7 @@
 
   function renderCards() {
     var st = S || { phase: 'aiming', turn: 0, players: [{}, {}], ballsOnTable: null, pottedAll: [] };
-    var sig = JSON.stringify([ui.mode, ui.difficulty, st.turn, st.phase, st.players, st.ballsOnTable, prefs.names, prefs.avatars, ui.shots]);
+    var sig = JSON.stringify([ui.mode, ui.difficulty, st.turn, st.phase, st.players, st.ballsOnTable, prefs.names, prefs.avatars, ui.shots, st.game, st.lowest, stats.xp]);
     if (sig === cardsSig) return;
     cardsSig = sig;
     var practice = ui.mode === 'practice';
@@ -506,6 +625,11 @@
         for (var n = 1; n <= 15; n++) if (!onTable(n)) potted++;
         sub = 'Solo practice &middot; <b>' + potted + '</b> / 15 pocketed';
         for (var m = 1; m <= 15; m++) balls += ballHTML(m, onTable(m) ? '' : 'is-potted');
+      } else if (st.game === '9ball') {
+        var mine = (p.potted || []).slice().sort(function (a, b) { return a - b; });
+        sub = active && st.lowest ? 'Ball on <span class="cp-on-ball">' + ballHTML(st.lowest) + '</span>' : '9-ball';
+        if (mine.length) mine.forEach(function (b) { balls += ballHTML(b); });
+        else balls = '<span class="cp-rack-empty">No balls sunk yet</span>';
       } else {
         var g = p.group || null;
         sub = g ? (g === 'solids' ? 'Solids' : 'Stripes') : 'Open table';
@@ -522,10 +646,15 @@
       }
       var tag = '';
       if (ui.mode === 'cpu' && i === 1) tag = '<span class="cp-tag is-' + ui.difficulty + '">' + BOTS[ui.difficulty].name + '</span>';
-      card.className = 'cp-card cp-card-' + i + (active ? ' is-active' : '') + (st.phase === 'gameOver' && st.winner === i ? ' is-winner' : '');
+      var timed = card.classList.contains('is-timed'), hurry = card.classList.contains('is-hurry');
+      card.className = 'cp-card cp-card-' + i + (active ? ' is-active' : '') + (st.phase === 'gameOver' && st.winner === i ? ' is-winner' : '') +
+        (timed ? ' is-timed' : '') + (hurry ? ' is-hurry' : '');
+      var lv = slotKey(i) === 'me' ? levelOf(stats.xp) : 0;
       card.innerHTML =
         '<button type="button" class="cp-avatar' + (editable ? '' : ' is-static') + '" ' + (editable ? 'aria-label="Change avatar for ' + esc(name) + '" title="Change avatar"' : 'tabindex="-1" aria-hidden="true"') + ' data-slot="' + i + '">' +
-        '<span class="cp-ring"></span><span class="cp-av-disc">' + avatarMarkup(i) + '</span></button>' +
+        '<span class="cp-ring"></span><span class="cp-clock" aria-hidden="true"></span><span class="cp-av-disc">' + avatarMarkup(i) + '</span>' +
+        '<span class="cp-clock-num" aria-hidden="true"></span>' +
+        (lv ? '<span class="cp-lv" title="Level ' + lv + ' ' + rankOf(lv) + '">' + lv + '</span>' : '') + '</button>' +
         '<div class="cp-card-info">' +
         '<div class="cp-name-row">' +
         (editable ? '<button type="button" class="cp-name" data-slot="' + i + '" title="Click to rename" aria-label="Rename ' + esc(name) + '"><span class="cp-name-text">' + esc(name) + '</span>' + ICON.pencil + '</button>'
@@ -534,16 +663,22 @@
         '<div class="cp-group' + (practice ? '' : (p.group ? ' is-' + p.group : ' is-open')) + '">' + sub + '</div>' +
         '<div class="cp-rack" aria-label="' + esc(name) + ' balls">' + balls + '</div>' +
         '</div>' +
-        (practice ? '<div class="cp-practice-side"><span class="cp-practice-k">Shots</span><span class="cp-practice-v">' + ui.shots + '</span><span class="cp-practice-k">Unlimited</span></div>' : '');
+        (practice ? '<div class="cp-practice-side"><span class="cp-practice-k">Shots</span><span class="cp-practice-v">' + ui.shots + '</span><span class="cp-practice-k">' + (stats.bestClear ? 'Best ' + stats.bestClear : 'Unlimited') + '</span></div>' : '');
     }
+    paintClock();
   }
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
 
   function renderVs() {
     var vs = $('.cp-vs');
     var st = S;
-    var badge = ui.mode === 'cpu' ? cap(ui.difficulty) + ' computer' : ui.mode === 'local' ? 'Local match' : 'Practice';
+    var badge = (ui.mode === 'cpu' ? cap(ui.difficulty) + ' computer' : ui.mode === 'local' ? 'Local match' : 'Practice') + ' · ' + (ui.game === '9ball' ? '9-ball' : '8-ball');
     $('.cp-vs-badge', vs).textContent = badge;
+    var sc = ui.match && ui.mode !== 'practice' ? ui.match.score : null;
+    var word = $('.cp-vs-word', vs);
+    word.textContent = sc ? sc[0] + ' – ' + sc[1] : 'VS';
+    word.classList.toggle('is-score', !!sc);
+    word.setAttribute('title', sc ? 'Racks won this session' : '');
     var t = '';
     if (st) {
       var who = nameFor(st.turn === 1 ? 1 : 0);
@@ -555,7 +690,7 @@
         case 'gameOver': t = st.winner == null ? 'Rack over' : (nameFor(st.winner) === 'You' ? 'You win' : nameFor(st.winner) + ' wins'); break;
         default: {
           var gp = st.players && st.players[st.turn] && st.players[st.turn].group;
-          t = who + ' \u00b7 ' + (st.isBreak ? 'Break' : gp ? cap(gp) : 'Open table');
+          t = who + ' \u00b7 ' + (st.isBreak ? 'Break' : st.game === '9ball' ? 'on the ' + st.lowest : gp ? cap(gp) : 'Open table');
         }
       }
     }
@@ -567,11 +702,24 @@
 
   function renderHint() {
     var st = S;
-    var show = st && st.phase === 'ballInHand' && isHumanTurn(st);
-    if (show) {
-      hint.innerHTML = ICON.hand + '<span><b>Ball in hand.</b> Drag the cue ball to any clear spot, then aim and shoot.</span>';
+    var human = st && isHumanTurn(st);
+    if (human && st.phase === 'ballInHand') {
+      hint.innerHTML = ICON.hand + (st.cueMove === 'kitchen'
+        ? '<span><b>Break set-up.</b> Drop the cue ball anywhere behind the line, then aim at the rack.</span>'
+        : '<span><b>Ball in hand.</b> Drag the cue ball to any clear spot, then aim and shoot.</span>');
       hint.hidden = false;
+    } else if (human && st.phase === 'aiming' && st.cueMove && !ui.movedHint) {
+      var html = ICON.hand + '<span><b>' + (st.cueMove === 'kitchen' ? 'Your break.' : 'Ball in hand.') + '</b> Grab the cue ball to move it' + (st.cueMove === 'kitchen' ? ' behind the line' : '') + ', or just aim and shoot.</span>';
+      var hk = st.shots + ':' + st.turn + ':' + st.cueMove;
+      if (ui.hintKey !== hk) {
+        ui.hintKey = hk;
+        hint.innerHTML = html; hint.hidden = false; hint.classList.add('is-soft');
+        clearTimeout(ui.hintTimer);
+        ui.hintTimer = setTimeout(function () { if (hint.classList.contains('is-soft')) hint.hidden = true; }, 5000);
+      }
+      return;
     } else hint.hidden = true;
+    hint.classList.remove('is-soft');
   }
 
   /* ------------------------------------------------------------------ */
@@ -709,6 +857,8 @@
   function syncBar() {
     $all('[data-mode]', bar).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === ui.mode)); });
     $all('[data-diff]', bar).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-diff') === ui.difficulty)); });
+    $all('[data-game]', bar).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-game') === ui.game)); });
+    root.setAttribute('data-game', ui.game);
     $('.cp-seg-diff').hidden = ui.mode !== 'cpu';
     var sb = $('.cp-sound-btn');
     sb.innerHTML = ui.sound ? ICON.volume : ICON.mute;
@@ -722,7 +872,43 @@
     if (m) { var mv = m.getAttribute('data-mode'); if (mv !== ui.mode || (S && S.phase === 'gameOver')) guardedStart(mv); return; }
     var d = e.target.closest('[data-diff]');
     if (d) { var dv = d.getAttribute('data-diff'); if (dv !== ui.difficulty) guardedStart(null, dv); return; }
+    var gt = e.target.closest('[data-game]');
+    if (gt) { var gv = gt.getAttribute('data-game'); if (gv !== ui.game) guardedStart(null, null, gv); return; }
   });
+
+  /* settings popover: shot clock + aim guide */
+  var setPop = $('.cp-set-pop'), setBtn = $('.cp-set-btn');
+  var GUIDE_INFO = {
+    full: ['Full', 'Simulated paths for both balls, banks and where the cue ball stops'],
+    standard: ['Standard', 'Object-ball line plus the cue ball’s real path with your spin and power'],
+    pro: ['Pro', 'Short straight lines only, for players who know their angles']
+  };
+  function renderSetPop() {
+    setPop.innerHTML =
+      '<div class="cp-pop-title">' + ICON.clock + ' Shot clock</div>' +
+      '<div class="cp-set-row" role="radiogroup" aria-label="Shot clock">' +
+      CLOCKS.map(function (c) { return '<button type="button" class="cp-chip" role="radio" data-clock="' + c + '" aria-checked="' + (c === ui.clock) + '" aria-pressed="' + (c === ui.clock) + '">' + (c ? c + 's' : 'Off') + '</button>'; }).join('') +
+      '</div><p class="cp-set-note">Runs out and it’s a foul: ball in hand to your opponent. Never runs in practice.</p>' +
+      '<div class="cp-pop-title">Aim guide</div>' +
+      '<div class="cp-set-list" role="radiogroup" aria-label="Aim guide">' +
+      GUIDES.map(function (g) {
+        return '<button type="button" class="cp-set-opt" role="radio" data-guide="' + g + '" aria-checked="' + (g === ui.guide) + '"><b>' + GUIDE_INFO[g][0] + '</b><span>' + GUIDE_INFO[g][1] + '</span></button>';
+      }).join('') +
+      '</div><p class="cp-set-note">Practice always shows the full guide unless you pick Pro.</p>';
+  }
+  setBtn.addEventListener('click', function () {
+    if (setPop.hidden) { renderSetPop(); openPop(setPop, setBtn); var f = $('[aria-checked="true"]', setPop); if (f) f.focus(); }
+    else closePops();
+  });
+  setPop.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-clock]'), g = e.target.closest('[data-guide]');
+    if (c) { ui.clock = parseInt(c.getAttribute('data-clock'), 10); prefs.clock = ui.clock; call('setShotClock', ui.clock); }
+    else if (g) { ui.guide = g.getAttribute('data-guide'); prefs.guide = ui.guide; call('setGuide', ui.guide); }
+    else return;
+    savePrefs(); renderSetPop();
+    var f = $(c ? '[data-clock="' + ui.clock + '"]' : '[data-guide="' + ui.guide + '"]', setPop); if (f) f.focus();
+  });
+  $('.cp-stats-btn').addEventListener('click', openStats);
   $('.cp-sound-btn').addEventListener('click', toggleSound);
   function toggleSound() {
     ui.sound = !ui.sound; prefs.sound = ui.sound; savePrefs();
@@ -860,10 +1046,18 @@
   function showLayer(sel) {
     var l = $(sel); l.hidden = false;
     requestAnimationFrame(function () { l.classList.add('is-open'); });
+    syncPause();
   }
   function hideLayer(sel) {
     var l = $(sel); l.classList.remove('is-open'); l.hidden = true;
+    syncPause();
   }
+  /* the shot clock stands still while a window covers the table or the tab is hidden */
+  function syncPause() {
+    if (!game) return;
+    call('setClockPaused', !!topModal() || document.hidden);
+  }
+  document.addEventListener('visibilitychange', syncPause);
   function trapFocus(layer, e) {
     var f = $all('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])', layer).filter(function (n) { return n.offsetParent !== null; });
     if (!f.length) return;
@@ -884,7 +1078,7 @@
     lastFocus = null;
   }
   function topModal() {
-    var order = ['.cp-confirm', '.cp-help', '.cp-over', '.cp-start'];
+    var order = ['.cp-confirm', '.cp-help', '.cp-stats', '.cp-over', '.cp-start'];
     for (var i = 0; i < order.length; i++) if (!$(order[i]).hidden) return order[i];
     return null;
   }
@@ -921,18 +1115,28 @@
     '<li><b>Aim</b> by moving the mouse. The ghost ball shows where the cue ball meets the object ball.</li>' +
     '<li><b>Hold</b> the mouse button and <b>pull back</b> to set power. Watch the power bar.</li>' +
     '<li><b>Release</b> to shoot. A click without pulling does nothing, and Esc cancels.</li>' +
-    '<li>Prefer buttons? Set the power slider and press <b>Shoot</b>. Click the small cue ball to add spin.</li>' +
+    '<li>Prefer buttons? Set the power slider and press <b>Shoot</b>. Click the small cue ball to add spin: the cyan line shows where the cue ball really goes with that spin and power.</li>' +
+    '<li><b>Fine aim:</b> scroll the mouse wheel, or hold <b>Shift</b> while you move the mouse.</li>' +
+    '<li>On the break, and with ball in hand, <b>grab the cue ball</b> to move it before you shoot.</li>' +
     '</ol></section>' +
-    '<section><h4>Arcade 8-ball rules</h4><ul class="cp-rules">' +
-    '<li>The break must pot a ball or drive four object balls to a cushion, or the table is re-racked for the opponent.</li>' +
+    '<section><h4>8-ball</h4><ul class="cp-rules">' +
+    '<li>Break from behind the line. Pot a ball or drive four to a cushion, or the table is re-racked for the opponent.</li>' +
     '<li>The table stays open after the break. Your first legal pot decides Solids or Stripes.</li>' +
     '<li>Hit your own group first, then pot a ball or send any ball to a cushion.</li>' +
-    '<li>A foul gives your opponent ball in hand anywhere on the table.</li>' +
     '<li>Clear your group, call a pocket, then sink the 8 there to win. An early 8 or the wrong pocket loses.</li>' +
+    '</ul><h4 class="cp-h4-gap">9-ball</h4><ul class="cp-rules">' +
+    '<li>Always hit the lowest numbered ball first. Pot any ball on a legal shot and you shoot again.</li>' +
+    '<li>Sink the 9 on any legal shot to win, even on the break or off a combination.</li>' +
+    '<li>A weak break (nothing potted, fewer than four balls to a cushion) is a foul.</li>' +
+    '</ul><h4 class="cp-h4-gap">Fouls and the clock</h4><ul class="cp-rules">' +
+    '<li>Any foul gives your opponent ball in hand anywhere on the table.</li>' +
+    '<li>With the shot clock on, running out of time is a foul. Change it in the settings menu.</li>' +
     '</ul></section>' +
     '<section class="cp-keys"><h4>Keyboard</h4><dl>' +
     '<dt>' + kbd('&larr;') + kbd('&rarr;') + '</dt><dd>Fine-tune aim</dd>' +
+    '<dt>' + kbd('&uarr;') + kbd('&darr;') + '</dt><dd>Super-fine aim</dd>' +
     '<dt>' + kbd('Space') + kbd('Enter') + '</dt><dd>Shoot with slider power</dd>' +
+    '<dt>' + kbd('B') + '</dt><dd>Pick up the cue ball (break and ball in hand)</dd>' +
     '<dt>' + kbd('Esc') + '</dt><dd>Cancel the pull or close a window</dd>' +
     '<dt>' + kbd('N') + '</dt><dd>New rack</dd>' +
     '<dt>' + kbd('F') + '</dt><dd>Fullscreen</dd>' +
@@ -943,6 +1147,45 @@
     '<div class="cp-sheet-actions"><button type="button" class="cp-btn cp-btn-cta" data-close data-autofocus>Got it</button></div>' +
     '</div>';
   function openHelp() { closePops(); openModal('.cp-help'); }
+
+  /* stats */
+  function xpBar(xp) {
+    var lv = levelOf(xp), lo = levelFloor(lv), hi = levelFloor(lv + 1);
+    return { lv: lv, pct: clamp((xp - lo) / (hi - lo), 0, 1), toNext: hi - xp };
+  }
+  function openStats() {
+    closePops();
+    var b = xpBar(stats.xp), winPct = stats.played ? Math.round(100 * stats.wins / stats.played) : 0;
+    function tile(k, v) { return '<div class="cp-stat"><span class="cp-stat-v">' + v + '</span><span class="cp-stat-k">' + k + '</span></div>'; }
+    function vs(d) { var r = stats.vs[d]; return '<div class="cp-vsrow"><span class="cp-tag is-' + d + '">' + BOTS[d].name + '</span><b>' + r[0] + '</b> won <span>&middot;</span> <b>' + r[1] + '</b> lost</div>'; }
+    $('.cp-stats').innerHTML =
+      '<div class="cp-sheet cp-stats-sheet" role="dialog" aria-modal="true" aria-labelledby="cp-stats-t">' +
+      '<button type="button" class="cp-close" data-close aria-label="Close">' + ICON.close + '</button>' +
+      '<div class="cp-stats-head"><span class="cp-lv cp-lv-lg">' + b.lv + '</span><div><span class="cp-over-kicker">' + rankOf(b.lv) + '</span>' +
+      '<h3 id="cp-stats-t">Level ' + b.lv + '</h3><div class="cp-xp"><span style="width:' + (b.pct * 100).toFixed(1) + '%"></span></div>' +
+      '<p class="cp-xp-note">' + stats.xp + ' XP &middot; ' + b.toNext + ' to level ' + (b.lv + 1) + '</p></div></div>' +
+      '<div class="cp-stat-grid">' +
+      tile('Games vs computer', stats.played) + tile('Win rate', winPct + '%') + tile('Win streak', stats.streak) + tile('Best streak', stats.bestStreak) +
+      tile('Balls potted', stats.pots) + tile('Best run', stats.bestRun) + tile('Banks and combos', stats.banks + stats.combos) +
+      tile('Fastest clearance', stats.bestClear ? stats.bestClear + ' shots' : '&ndash;') +
+      '</div>' +
+      '<div class="cp-vslist">' + vs('easy') + vs('medium') + vs('hard') + '</div>' +
+      '<p class="cp-set-note">Stats live in this browser only. Earn XP by beating the computer, potting balls, banks, combos and long runs.</p>' +
+      '<div class="cp-sheet-actions"><button type="button" class="cp-btn cp-btn-ghost" data-reset-stats>Reset stats</button><button type="button" class="cp-btn cp-btn-cta" data-close data-autofocus>Close</button></div>' +
+      '</div>';
+    openModal('.cp-stats');
+  }
+  $('.cp-stats').addEventListener('click', function (e) {
+    if (e.target.closest('[data-reset-stats]')) {
+      closeModal('.cp-stats');
+      confirmDialog('Reset your stats?', 'Your level, XP and records in this browser go back to zero.', 'Reset', function () {
+        try { window.localStorage.removeItem(STATS_KEY); } catch (er) { /* ignore */ }
+        stats = loadStats(); cardsSig = ''; renderCards();
+      });
+      return;
+    }
+    if (e.target === e.currentTarget || e.target.closest('[data-close]')) closeModal('.cp-stats');
+  });
   $('.cp-help').addEventListener('click', function (e) {
     if (e.target === e.currentTarget || e.target.closest('[data-close]')) closeModal('.cp-help');
   });
@@ -954,7 +1197,11 @@
     var l = $('.cp-start');
     l.innerHTML =
       '<div class="cp-start-inner" role="dialog" aria-modal="true" aria-labelledby="cp-start-t">' +
-      '<div class="cp-start-head"><span class="cp-pill">Free to play</span><h3 id="cp-start-t">How do you want to play?</h3></div>' +
+      '<div class="cp-start-head"><span class="cp-pill">Free to play</span><h3 id="cp-start-t">How do you want to play?</h3>' +
+      '<div class="cp-start-game" role="group" aria-label="Game type">' +
+      '<button type="button" class="cp-chip" data-sgame="8ball" aria-pressed="' + (ui.game === '8ball') + '">' + ballHTML(8) + '8-ball</button>' +
+      '<button type="button" class="cp-chip" data-sgame="9ball" aria-pressed="' + (ui.game === '9ball') + '">' + ballHTML(9) + '9-ball</button>' +
+      '</div></div>' +
       '<div class="cp-start-cards">' +
       '<button type="button" class="cp-mode-card" data-start="practice" data-autofocus>' +
       '<span class="cp-mode-art cp-art-practice">' + ballHTML(1) + ballHTML(11) + ballHTML(6) + '</span>' +
@@ -980,35 +1227,43 @@
   function closeStart() {
     hideLayer('.cp-start');
     ui.started = true;
+    if (/Pick a mode to start/.test(statusText.textContent)) showStatus(ui.mode === 'practice' ? 'Practice table racked. Grab the cue ball to set up your break, then shoot.' : 'Your break. Aim and shoot.', 'turn');
     try { app.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
     canvas.focus && canvas.setAttribute('tabindex', '0');
   }
   $('.cp-start').addEventListener('click', function (e) {
+    var sg = e.target.closest('[data-sgame]');
+    if (sg) {
+      e.stopPropagation();
+      ui.game = sg.getAttribute('data-sgame'); prefs.game = ui.game; savePrefs();
+      $all('[data-sgame]', $('.cp-start')).forEach(function (b) { b.setAttribute('aria-pressed', String(b === sg)); });
+      return;
+    }
     var chip = e.target.closest('[data-sdiff]');
     if (chip) {
       e.stopPropagation();
       ui.difficulty = chip.getAttribute('data-sdiff');
       prefs.difficulty = ui.difficulty; savePrefs();
-      closeStart(); startGame('cpu', ui.difficulty);
+      closeStart(); startGame('cpu', ui.difficulty, ui.game);
       return;
     }
     var card = e.target.closest('[data-start]');
     if (card) {
       var m = card.getAttribute('data-start');
       closeStart();
-      if (m === 'practice' && ui.mode === 'practice' && !inProgress()) { syncBar(); return; }
-      startGame(m);
+      if (m === 'practice' && ui.mode === 'practice' && !inProgress() && S && S.game === ui.game) { syncBar(); return; }
+      startGame(m, null, ui.game);
       return;
     }
-    if (!e.target.closest('.cp-start-cards')) {
+    if (!e.target.closest('.cp-start-cards') && !e.target.closest('.cp-start-head')) {
       /* clicked the dimmed table: instant practice */
       closeStart();
-      if (ui.mode !== 'practice') startGame('practice');
+      if (ui.mode !== 'practice' || (S && S.game !== ui.game)) startGame('practice', null, ui.game);
     }
   });
   $('.cp-start').addEventListener('keydown', function (e) {
     var card = e.target.closest && e.target.closest('div[data-start]');
-    if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closeStart(); startGame('cpu', ui.difficulty); }
+    if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closeStart(); startGame('cpu', ui.difficulty, ui.game); }
   });
 
   /* ------------------------------------------------------------------ */
@@ -1031,15 +1286,25 @@
     else { title = nameFor(w) === 'You' ? 'You win!' : nameFor(w) + ' wins!'; kicker = ui.mode === 'cpu' ? cap(ui.difficulty) + ' computer beaten' : 'Winner'; }
     var reason = overInfo.reason || (practice ? 'All 15 balls pocketed in ' + ui.shots + ' shots.' : '');
     var av = w == null ? avatarMarkup(0) : avatarMarkup(w);
+    var xpHtml = '', x = overInfo.xp;
+    if (x && x.lines.length) {
+      var b0 = xpBar(x.before), b1 = xpBar(x.after), up = b1.lv > b0.lv;
+      xpHtml = '<div class="cp-xpbox">' +
+        '<ul>' + x.lines.map(function (r) { return '<li><span>' + esc(r[0]) + '</span><b>+' + r[1] + ' XP</b></li>'; }).join('') + '</ul>' +
+        '<div class="cp-xp-row"><span class="cp-lv">' + b1.lv + '</span><div class="cp-xp"><span style="width:' + (b1.pct * 100).toFixed(1) + '%"></span></div></div>' +
+        (up ? '<p class="cp-levelup">Level up! You are now level ' + b1.lv + ', ' + rankOf(b1.lv) + '.</p>' : '<p class="cp-xp-note">' + b1.toNext + ' XP to level ' + (b1.lv + 1) + '</p>') +
+        '</div>';
+    }
+    var sc = ui.match && !practice ? '<p class="cp-over-score">Session: ' + esc(nameFor(0)) + ' <b>' + ui.match.score[0] + '</b> &ndash; <b>' + ui.match.score[1] + '</b> ' + esc(nameFor(1)) + '</p>' : '';
     var l = $('.cp-over');
     l.innerHTML =
       '<div class="cp-sheet cp-over-sheet' + (humanWon ? ' is-win' : ' is-lose') + '" role="dialog" aria-modal="true" aria-labelledby="cp-over-t">' +
       '<div class="cp-over-av"><span class="cp-over-burst"></span><span class="cp-av-disc">' + av + '</span><span class="cp-over-medal">' + ICON.trophy + '</span></div>' +
       '<span class="cp-over-kicker">' + esc(kicker) + '</span>' +
       '<h3 id="cp-over-t">' + esc(title) + '</h3>' +
-      (reason ? '<p class="cp-over-reason">' + esc(reason) + '</p>' : '') +
+      (reason ? '<p class="cp-over-reason">' + esc(reason) + '</p>' : '') + sc + xpHtml +
       '<div class="cp-sheet-actions"><button type="button" class="cp-btn cp-btn-ghost" data-over="mode">Change mode</button>' +
-      '<button type="button" class="cp-btn cp-btn-cta" data-over="again" data-autofocus>Play again</button></div>' +
+      '<button type="button" class="cp-btn cp-btn-cta" data-over="again" data-autofocus>' + (practice ? 'Rack again' : 'Next rack') + '</button></div>' +
       '</div>';
     openModal('.cp-over');
     if (humanWon) burstConfetti();
@@ -1052,7 +1317,7 @@
   $('.cp-over').addEventListener('click', function (e) {
     var b = e.target.closest('[data-over]');
     if (!b) return;
-    if (b.getAttribute('data-over') === 'again') startGame();
+    if (b.getAttribute('data-over') === 'again') { ui.breaker = 1 - ui.breaker; startGame(null, null, null, true); }
     else openStart();
   });
 
@@ -1144,7 +1409,7 @@
     var modal = topModal();
     if (e.key === 'Escape') {
       if (openPopEl) { var o = popOwner; closePops(); if (o) o.focus(); e.preventDefault(); return; }
-      if (modal === '.cp-confirm' || modal === '.cp-help') { e.preventDefault(); closeModal(modal); return; }
+      if (modal === '.cp-confirm' || modal === '.cp-help' || modal === '.cp-stats') { e.preventDefault(); closeModal(modal); return; }
       if (modal === '.cp-start') { e.preventDefault(); closeStart(); return; }
       return;
     }
@@ -1205,7 +1470,7 @@
     var gap = parseFloat(getComputedStyle(col).rowGap) || 8;
     var tableW = Math.min(availW, MAX_W);
     for (var pass = 0; pass < 2; pass++) {
-      col.style.width = (Math.max(tableW, Math.min(availW, 820)) + stagePadX) + 'px';
+      col.style.width = (Math.max(tableW, Math.min(availW, 880)) + stagePadX) + 'px';
       var chrome = bar.offsetHeight + playersRow.offsetHeight + powerRow.offsetHeight + gap * 3 + stagePadY +
         parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
       var note = $('.cp-mobile-note');
@@ -1216,7 +1481,7 @@
     }
     var tableH = Math.round(tableW / a);
     var key = tableW + 'x' + tableH + (fs ? 'fs' : '');
-    col.style.width = (Math.max(tableW, Math.min(availW, 820)) + stagePadX) + 'px';
+    col.style.width = (Math.max(tableW, Math.min(availW, 880)) + stagePadX) + 'px';
     root.style.setProperty('--cp-table-w', tableW + 'px');
     if (key === lastLayout) return;
     lastLayout = key;
@@ -1254,6 +1519,6 @@
   window.CornerPocketUI = {
     get game() { return game; },
     openHelp: openHelp,
-    start: function (mode, difficulty) { closeStart(); startGame(mode, difficulty); }
+    start: function (mode, difficulty, gameType) { closeStart(); startGame(mode, difficulty, gameType); }
   };
 })();
