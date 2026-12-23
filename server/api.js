@@ -29,7 +29,8 @@ function create(app) {
 
   // [needs a signed-in player, handler]
   const ROUTES = {
-    'GET health': [0, () => ({ ok: true, app: 'corner-pocket', needsCode: !!cfg.joinCode, canRegister: cfg.registration !== 'closed', online: app.hub.count() })],
+    // proxies: how many addresses the host in front put on this very request. With nothing made up by the visitor, that is the value for TRUST_PROXY
+    'GET health': [0, (x) => ({ ok: true, proxies: x.proxies, app: 'corner-pocket', needsCode: !!cfg.joinCode, canRegister: cfg.registration !== 'closed', online: app.hub.count() })],
     'POST register': [0, async (x) => { const r = await accounts.register(x.body, x.ip, x.agent); return r.error ? err(r.error) : session(r.user, r.token); }],
     'POST login': [0, async (x) => { const r = await accounts.login(x.body, x.ip, x.agent); return r.error ? err(r.error) : session(r.user, r.token); }],
     'POST logout': [1, (x) => { accounts.logout(x.hash); app.hub.dropHash(x.me.id, x.hash); return { ok: true }; }],
@@ -74,7 +75,7 @@ function create(app) {
   async function answer(req, path, search) {
     const ip = app.clientIp(req); if (!limits.apiIp.take(ip)) return err('rate');
     if (req.method !== 'GET' && req.method !== 'POST') return Object.assign(err('no-page'), { status: 405 });
-    const x = { ip, agent: req.headers['user-agent'], query: new URLSearchParams(search) }, admin = path.startsWith('admin/'), card = /^player\/(\d{1,15})$/.exec(path);
+    const x = { ip, proxies: String(req.headers['x-forwarded-for'] || '').split(',').filter((v) => v.trim()).length, agent: req.headers['user-agent'], query: new URLSearchParams(search) }, admin = path.startsWith('admin/'), card = /^player\/(\d{1,15})$/.exec(path);
     const route = Object.hasOwn(ROUTES, req.method + ' ' + path) ? ROUTES[req.method + ' ' + path] : null;
     if (!route && !admin && !(card && req.method === 'GET')) return err('no-page');
     if (!route || route[0]) {

@@ -89,6 +89,20 @@ A small virtual server, or a service that runs Docker containers with a volume a
 
 **GitHub Pages cannot run the server.** It can only show the guest version, where progress stays in each person's own browser. The same goes for any host that only serves static files, and for "serverless" hosts.
 
+### The easy way: Render
+
+`render.yaml` holds all the settings. It costs about $7.25 a month (December 2026).
+
+1. Open https://render.com/deploy?repo=https://github.com/AIDENCOLE678/breakroom-arcade/tree/corner-pocket-v4
+2. Create a Render account or sign in, and add a payment card.
+3. When it asks for `JOIN_CODE`, type a staff code of your choice. People need it to create an account.
+4. Press the button to create the service and wait for it to say it is live.
+5. Open the service's **Shell** tab and type `node server/cli.js create-admin yourname`. Write down the password it shows.
+
+The game is then at `https://` + the address Render shows + `/games/corner-pocket/`. Each update restarts the server for a few seconds. Matches in progress stop and the stakes are returned.
+
+### Any other host
+
 With Docker (the `Dockerfile` is ready):
 
 ```
@@ -115,7 +129,7 @@ Set these before starting. In PowerShell: `$env:NAME = "value"`, then `npm start
 | `JOIN_CODE` | none | A code people must enter to create an account |
 | `REGISTRATION` | `open` | `closed` means only an admin can add players |
 | `ALLOWED_ORIGINS` | none | Other website addresses that may use this server, separated by commas, such as `https://yourname.github.io` |
-| `TRUST_PROXY` | off | `1` when a hosting service or proxy sits in front of the server. Used only to limit repeated sign-in attempts fairly. Do not set it otherwise |
+| `TRUST_PROXY` | off | `1` when a hosting service or proxy sits in front of the server. Used only to limit repeated sign-in attempts fairly. Do not set it otherwise. If several proxies sit in front, open `/api/health` in a browser: `proxies` is the number to use |
 | `CP_FAST` | off | For tests only: `1` skips the shot animations |
 
 ## If something is wrong

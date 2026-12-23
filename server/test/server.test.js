@@ -99,3 +99,8 @@ test('a client that ignores being signed out is not listened to, and is soon cut
   assert.equal(cut, false); assert.equal(s.app.matches.busy(c.id), false, 'the old session cannot stake coins'); assert.equal(s.coins(c.id), 500);
   await until(() => cut);
 });
+
+test('health says how many proxies are in front, for setting TRUST_PROXY', async (t) => {
+  const s = await serve(t), n = async (xff) => (await (await fetch(s.url + '/api/health', xff ? { headers: { 'X-Forwarded-For': xff } } : {})).json()).proxies;
+  assert.equal(await n(), 0); assert.equal(await n('1.2.3.4'), 1); assert.equal(await n('1.2.3.4, 10.0.0.1,'), 2);
+});

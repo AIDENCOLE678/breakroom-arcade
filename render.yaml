@@ -1,0 +1,32 @@
+# Hosting on Render (render.com). Opening this link in a browser sets everything up from this file:
+#   https://render.com/deploy?repo=https://github.com/AIDENCOLE678/breakroom-arcade/tree/corner-pocket-v4
+# Cost when written (December 2026): about $7 a month for the server and $0.25 for the 1 GB disk that holds the accounts.
+services:
+  - type: web
+    name: corner-pocket
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    branch: corner-pocket-v4
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: corner-pocket-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATA_DIR
+        value: /var/data
+      - key: TRUST_PROXY
+        value: "1"
+      # the code people must type to create an account: Render asks for it during set-up
+      - key: JOIN_CODE
+        sync: false
