@@ -2,311 +2,54 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Corner Pocket: free 8-ball pool in your browser | Breakroom Arcade</title>
-  <meta name="description" content="Play Corner Pocket, free 8-ball and 9-ball pool in your browser. Real spin physics, a shot clock, levels and stats. Practise solo, take on the computer at three difficulty levels, or play a friend on one screen. No download, no sign-up.">
-  <meta name="theme-color" content="#0a0c18">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Corner Pocket: online 8-ball and 9-ball pool | Breakroom Arcade</title>
+  <meta name="description" content="Corner Pocket is a free pool game set in an after-hours club inside an office building. Play 8-ball and 9-ball from the Break Room at 25 coins a seat up to the Corner Office, climb 100 levels, collect cues and tables, and challenge friends. Runs in your browser.">
+  <meta name="theme-color" content="#071214">
   <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Corner Pocket">
+  <meta name="format-detection" content="telephone=no">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Breakroom Arcade">
-  <meta property="og:title" content="Corner Pocket: free 8-ball pool | Breakroom Arcade">
-  <meta property="og:description" content="Find your angle. Pull back. Own the table. Free-to-play 8-ball pool in your browser, with no download or sign-up.">
+  <meta property="og:title" content="Corner Pocket: an after-hours pool club in an office building">
+  <meta property="og:description" content="22 floors, 100 levels and one very long lift ride. Free 8-ball and 9-ball pool in your browser.">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='2' y='2' width='36' height='36' rx='10' fill='%23ffc93c'/%3E%3Crect x='10.5' y='8' width='5' height='22' rx='2.5' fill='%231a1205'/%3E%3Ccircle cx='20.5' cy='23.5' r='6' fill='none' stroke='%231a1205' stroke-width='5'/%3E%3Ccircle cx='32.4' cy='28' r='2.8' fill='%231a1205'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="../../site.css">
   <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="shell.css">
 </head>
-<body class="br-body br-page-game">
-  <a class="br-skip" href="#cp-app">Skip to the game</a>
-
-  <header class="br-header br-header--compact" data-br-header>
-    <div class="br-wrap br-header__in">
-      <a class="br-logo" href="../../index.html" aria-label="Breakroom Arcade home">
-        <svg class="br-logo__tile" viewBox="0 0 40 40" aria-hidden="true">
-          <rect x="3.5" y="5" width="36" height="35" rx="10" fill="#17a589"/>
-          <rect x="1" y="1" width="36" height="36" rx="10" fill="#ffc93c"/>
-          <rect x="1" y="1" width="36" height="36" rx="10" fill="url(#brTileShine)"/>
-          <rect x="9.5" y="7" width="5" height="22" rx="2.5" fill="#1a1205"/>
-          <circle cx="19.5" cy="22.5" r="6" fill="none" stroke="#1a1205" stroke-width="5"/>
-          <circle cx="31.4" cy="27" r="2.8" fill="#1a1205"/>
-          <defs><linearGradient id="brTileShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-        </svg>
-        <span class="br-logo__word"><span class="br-logo__name">breakroom</span><span class="br-logo__sub">ARCADE</span></span>
-      </a>
-      <nav class="br-nav" id="br-nav" aria-label="Main">
-        <a href="../../index.html#games">Games</a>
-        <a href="../../index.html#categories">Categories</a>
-        <a href="../../index.html#new">New</a>
-        <a href="../../index.html#about">About</a>
-      </nav>
-      <form class="br-search" role="search" action="../../index.html" method="get" data-br-search-remote>
-        <label class="br-sr" for="br-q">Search games</label>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
-        <input id="br-q" name="q" type="search" placeholder="Search games" autocomplete="off">
-      </form>
-      <button class="br-menu-btn" type="button" aria-controls="br-nav" aria-expanded="false" data-br-menu>
-        <span class="br-sr">Menu</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
+<body class="cpx" data-screen="auth">
+  <canvas id="cp-room" aria-hidden="true"></canvas>
+  <div id="cp-shell"></div>
+  <div id="cp-app"></div>
+  <noscript>
+    <div class="cs-noscript">
+      <p class="cs-noscript__sign">Corner Pocket</p>
+      <p>The lights are off because JavaScript is off. Switch it on for this page and reload to play.</p>
+      <p><a href="guide.html">Read the guide and rules</a> or <a href="../../index.html">go back to Breakroom Arcade</a>.</p>
     </div>
-  </header>
+  </noscript>
 
-  <div class="br-gamehead">
-    <div class="br-wrap br-gamehead__in">
-      <div>
-        <nav class="br-crumbs" aria-label="Breadcrumb">
-          <ol>
-            <li><a href="../../index.html#games">All games</a></li>
-            <li><a href="../../index.html?cat=pool#games">Pool &amp; skill</a></li>
-            <li><span aria-current="page">Corner Pocket</span></li>
-          </ol>
-        </nav>
-        <div class="br-titlerow">
-          <h1>Corner Pocket<span>.</span></h1>
-          <span class="br-pill br-pill--play">Free to play</span>
-        </div>
-      </div>
-      <div class="br-gamehead__aside">
-        <button class="br-fav" type="button" aria-pressed="false" data-br-fav="corner-pocket">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-          <span data-br-fav-label>Save favourite</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <main id="main">
-    <div class="br-stage">
-      <p class="br-mobile-note">Corner Pocket is built for a desktop or laptop screen with a mouse. You can still try it here.</p>
-      <div id="cp-app"></div>
-      <noscript><p class="br-stage__fallback">Corner Pocket needs JavaScript switched on to run.</p></noscript>
-    </div>
-
-    <section class="br-section" id="modes" aria-labelledby="modes-h">
-      <div class="br-wrap">
-        <p class="br-kicker">Pick how you play</p>
-        <h2 class="br-h2" id="modes-h">Three ways to play</h2>
-        <div class="br-guide">
-          <article class="br-mode br-reveal">
-            <svg viewBox="0 0 44 44" aria-hidden="true"><rect x="2" y="8" width="40" height="28" rx="7" fill="#17a589"/><rect x="6" y="12" width="32" height="20" rx="4" fill="#1fc1a2"/><circle cx="16" cy="22" r="4" fill="#f4f1e8"/><circle cx="29" cy="20" r="4" fill="#ffc93c"/><path d="M19 22h6" stroke="#0a0c18" stroke-width="1.5" stroke-dasharray="2 2"/></svg>
-            <h3 class="br-h3">Practice</h3>
-            <p>Just you and the table. Unlimited shots, no turns and no pressure. A scratched cue ball comes straight back, so you can drill that awkward cut until it drops.</p>
-          </article>
-          <article class="br-mode br-reveal">
-            <svg viewBox="0 0 44 44" aria-hidden="true"><rect x="6" y="10" width="32" height="24" rx="6" fill="#2a2f55"/><rect x="11" y="15" width="22" height="13" rx="3" fill="#b8f24a"/><circle cx="17" cy="21.5" r="2.4" fill="#11200a"/><circle cx="27" cy="21.5" r="2.4" fill="#11200a"/><rect x="20" y="4" width="4" height="6" rx="2" fill="#ffc93c"/><rect x="14" y="34" width="16" height="5" rx="2.5" fill="#2a2f55"/></svg>
-            <h3 class="br-h3">Play the computer</h3>
-            <p>Easy, Medium or Hard. The computer lines up real shots, takes a moment to think, and on Hard it will happily tuck you up with a safety when it has nothing on.</p>
-          </article>
-          <article class="br-mode br-reveal">
-            <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="14" cy="15" r="7" fill="#ffc93c"/><path d="M3 38c1-8 5.5-12 11-12s10 4 11 12Z" fill="#ffc93c"/><circle cx="30" cy="15" r="7" fill="#17a589"/><path d="M19 38c1-8 5.5-12 11-12s10 4 11 12Z" fill="#17a589"/></svg>
-            <h3 class="br-h3">Local 2-player</h3>
-            <p>Two names, one mouse, one screen. Pass control back and forth on the same computer, which is perfect for settling who makes the next round of tea.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="br-section br-section--tight" id="how-to-play" aria-labelledby="howto-h">
-      <div class="br-wrap br-howto">
-        <div>
-          <p class="br-kicker">Controls</p>
-          <h2 class="br-h2" id="howto-h">How to play</h2>
-          <ul class="br-steps">
-            <li>
-              <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#1b1f38"/><circle cx="22" cy="22" r="9" fill="none" stroke="#b8f24a" stroke-width="2.5"/><path d="M22 6v8M22 30v8M6 22h8M30 22h8" stroke="#b8f24a" stroke-width="2.5" stroke-linecap="round"/></svg>
-              <div><strong>Aim</strong><p>Move your mouse around the cue ball. The guide line and ghost ball show where the cue ball will meet its target, and a short line shows where the object ball heads next.</p></div>
-            </li>
-            <li>
-              <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#1b1f38"/><rect x="9" y="25" width="26" height="6" rx="3" fill="#2f355f"/><rect x="9" y="25" width="17" height="6" rx="3" fill="#ffc93c"/><path d="M28 17h-14m0 0 4-4m-4 4 4 4" stroke="#f4f1e8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
-              <div><strong>Pull back</strong><p>Press and hold, then drag back away from your aim. The further you pull, the harder you hit. Press <kbd>Esc</kbd> to cancel a shot you do not like. A click with no pull never shoots.</p></div>
-            </li>
-            <li>
-              <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#1b1f38"/><circle cx="27" cy="22" r="6" fill="#f4f1e8"/><path d="M6 22h12" stroke="#c98b4a" stroke-width="4" stroke-linecap="round"/><path d="M33 16l4-3M34 22h5M33 28l4 3" stroke="#b8f24a" stroke-width="2.2" stroke-linecap="round"/></svg>
-              <div><strong>Release</strong><p>Let go to strike. For fine aim, scroll the mouse wheel or hold <kbd>Shift</kbd> while you move. Prefer not to drag? Set the power slider and press the Shoot button, or fine-tune with the <kbd>←</kbd> <kbd>→</kbd> arrow keys and fire with <kbd>Space</kbd> or <kbd>Enter</kbd>.</p></div>
-            </li>
-            <li>
-              <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#1b1f38"/><path d="M14 31V19a2.5 2.5 0 0 1 5 0v-4a2.5 2.5 0 0 1 5 0v2a2.5 2.5 0 0 1 5 0v2a2.5 2.5 0 0 1 4 1.5V28a7 7 0 0 1-7 7h-5a7 7 0 0 1-7-4Z" fill="#f4f1e8"/></svg>
-              <div><strong>Ball in hand</strong><p>After your opponent fouls you can pick up the cue ball and place it anywhere clear on the table. Drag it to a spot you like, then aim as normal.</p></div>
-            </li>
-            <li>
-              <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#1b1f38"/><circle cx="22" cy="22" r="11" fill="#0d0d12"/><circle cx="22" cy="22" r="5" fill="#f4f1e8"/><text x="22" y="25" text-anchor="middle" font-size="8" font-weight="800" font-family="Arial, sans-serif" fill="#0d0d12">8</text><circle cx="18" cy="17.5" r="2.2" fill="#fff" opacity=".35"/></svg>
-              <div><strong>Call the eight</strong><p>Once your group is cleared, you will be asked to choose a pocket for the 8-ball. Pot it in that pocket to win the frame.</p></div>
-            </li>
-          </ul>
-        </div>
-
-        <div class="br-rules" id="rules" aria-labelledby="rules-h">
-          <h2 class="br-h3" id="rules-h" style="font-size:24px">Arcade 8-ball rules</h2>
-          <p>Corner Pocket plays a quick, friendly version of 8-ball. Here is everything you need to know.</p>
-
-          <h3>Practice</h3>
-          <p>Shoot as often as you like. The 8-ball behaves like any other ball, and if you scratch, the cue ball comes back to the table automatically.</p>
-
-          <h3>The break</h3>
-          <p>Place the cue ball anywhere behind the line, then break. A good break either pots a ball or drives at least four object balls into a cushion. If it does neither, the rack is set up again and your opponent breaks instead, and the game tells you exactly why. Scratching the cue ball on the break is a foul. If the 8-ball drops on the break, it is simply spotted back on the table.</p>
-
-          <h3>Choosing groups</h3>
-          <p>The table stays open after the break. Whoever makes the first legal pot claims that group, solids or stripes, and the other player takes the rest.</p>
-
-          <h3>A legal shot</h3>
-          <p>The cue ball must hit one of your own balls first (while the table is open, any ball except the 8 will do). After that contact, you need to pot a ball or send any ball into a cushion.</p>
-
-          <h3>Fouls</h3>
-          <p>Miss those conditions, hit the wrong ball first or scratch, and your opponent gets ball in hand: they can place the cue ball anywhere clear on the table.</p>
-
-          <h3>Winning, and losing</h3>
-          <p>Clear your group, call a pocket for the 8-ball, then pot it legally in that pocket to win. You lose the frame if you pot the 8 early, put it in the wrong pocket, or pot it on a foul. One more catch: your last group ball and the 8 cannot both count on the same shot, so if the 8 goes down alongside your final ball, that is a loss.</p>
-
-          <h3>9-ball</h3>
-          <p>Nine balls, racked in a diamond. Always hit the lowest numbered ball first. Pot any ball on a legal shot and you keep shooting, and whoever sinks the 9 on a legal shot wins, even on the break or off a combination. A weak break is a foul, and if the 9 drops on a foul it is spotted back.</p>
-
-          <h3>Shot clock</h3>
-          <p>Against the computer or a friend, each shot has a clock (45 seconds by default, change it in the settings menu). Let it run out and your opponent gets ball in hand.</p>
-
-          <p class="br-rules__note">These are Breakroom arcade adaptations made for quick, fun games. They are not a certified tournament ruleset.</p>
-        </div>
-      </div>
-    </section>
-
-    <div class="br-wrap br-section--tight">
-      <aside class="br-ad br-ad--leader" aria-label="Advertising space">
-        <strong>Advertising space</strong>
-        <span>Reserved for a future sponsor. Ads help keep Breakroom Arcade free to play.</span>
-      </aside>
-    </div>
-
-    <section class="br-section br-section--tight" id="more-games" aria-labelledby="more-h">
-      <div class="br-wrap">
-        <div class="br-sec-head">
-          <div>
-            <p class="br-kicker">On the next shift</p>
-            <h2 class="br-h2" id="more-h">More games</h2>
-          </div>
-          <a class="br-btn br-btn--ghost br-btn--sm" href="../../index.html#games">See all games</a>
-        </div>
-        <div class="br-more">
-          <!-- Paper Jam -->
-          <article class="br-card br-card--soon" data-cat="arcade soon" data-search="paper jam photocopier office arcade coming soon">
-            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
-            <div class="br-card__screen">
-              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="320" height="200" fill="#1d2550"/>
-                <circle cx="250" cy="40" r="80" fill="#2a3470"/>
-                <rect x="70" y="102" width="150" height="70" rx="8" fill="#e8e2cf"/>
-                <rect x="70" y="102" width="150" height="14" rx="6" fill="#c9c2ac"/>
-                <rect x="84" y="124" width="70" height="10" rx="3" fill="#2a2f55"/>
-                <circle cx="190" cy="130" r="6" fill="#b8f24a"/><circle cx="204" cy="130" r="6" fill="#ff5d5d"/>
-                <rect x="60" y="168" width="170" height="10" rx="3" fill="#a9a28a"/>
-                <g transform="rotate(-14 150 70)"><rect x="118" y="52" width="58" height="42" rx="3" fill="#fff"/><path d="M126 64h40M126 72h34M126 80h38" stroke="#b7b7c8" stroke-width="3"/></g>
-                <g transform="rotate(18 228 56)"><rect x="204" y="36" width="46" height="34" rx="3" fill="#fff"/><path d="M211 46h30M211 53h24" stroke="#b7b7c8" stroke-width="3"/></g>
-                <g transform="rotate(-30 76 54)"><rect x="56" y="38" width="40" height="30" rx="3" fill="#fff"/></g>
-                <path d="M100 90l-8-8M186 90l10-10M146 100v-10" stroke="#ffc93c" stroke-width="4" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <div class="br-card__body">
-              <h3 class="br-card__title">Paper Jam</h3>
-              <p class="br-card__meta">Arcade · Coming soon</p>
-              <p class="br-card__desc">The copier has gone rogue. Catch every flying page before the boss walks in.</p>
-            </div>
-          </article>
-          <!-- Night Shift Darts -->
-          <article class="br-card br-card--soon" data-cat="pool soon" data-search="night shift darts dartboard skill coming soon">
-            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
-            <div class="br-card__screen">
-              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="320" height="200" fill="#14243a"/>
-                <rect width="320" height="200" fill="#0d1a2c" opacity=".5"/>
-                <g transform="translate(160 104)">
-                  <circle r="86" fill="#0a0c18"/>
-                  <circle r="72" fill="#1a1205"/>
-                  <g>
-                    <path d="M0 0 L0 -72 A72 72 0 0 1 22.2 -68.5Z" fill="#ff5d5d"/><path d="M0 0 L42.3 -58.3 A72 72 0 0 1 58.3 -42.3Z" fill="#ff5d5d"/><path d="M0 0 L68.5 -22.2 A72 72 0 0 1 72 0Z" fill="#ff5d5d"/><path d="M0 0 L68.5 22.2 A72 72 0 0 1 58.3 42.3Z" fill="#ff5d5d"/><path d="M0 0 L42.3 58.3 A72 72 0 0 1 22.2 68.5Z" fill="#ff5d5d"/><path d="M0 0 L0 72 A72 72 0 0 1 -22.2 68.5Z" fill="#17a589"/><path d="M0 0 L-42.3 58.3 A72 72 0 0 1 -58.3 42.3Z" fill="#17a589"/><path d="M0 0 L-68.5 22.2 A72 72 0 0 1 -72 0Z" fill="#17a589"/><path d="M0 0 L-68.5 -22.2 A72 72 0 0 1 -58.3 -42.3Z" fill="#17a589"/><path d="M0 0 L-42.3 -58.3 A72 72 0 0 1 -22.2 -68.5Z" fill="#17a589"/>
-                  </g>
-                  <circle r="46" fill="none" stroke="#f1ead6" stroke-width="2"/>
-                  <circle r="30" fill="#1a1205" opacity=".55"/>
-                  <circle r="10" fill="#17a589"/><circle r="4.5" fill="#ff5d5d"/>
-                </g>
-                <g transform="rotate(-28 186 84)"><path d="M186 84h58" stroke="#c9c2ac" stroke-width="3"/><path d="M228 84l18-8v16z" fill="#b8f24a"/><path d="M186 84h12" stroke="#3a4180" stroke-width="5" stroke-linecap="round"/></g>
-                <g transform="rotate(-12 150 112)"><path d="M150 112h60" stroke="#c9c2ac" stroke-width="3"/><path d="M194 112l18-8v16z" fill="#ffc93c"/><path d="M150 112h12" stroke="#3a4180" stroke-width="5" stroke-linecap="round"/></g>
-              </svg>
-            </div>
-            <div class="br-card__body">
-              <h3 class="br-card__title">Night Shift Darts</h3>
-              <p class="br-card__meta">Pool &amp; skill · Coming soon</p>
-              <p class="br-card__desc">Steady hand, quick maths. A round of 501 against the clock before your break ends.</p>
-            </div>
-          </article>
-          <!-- Mug Run -->
-          <article class="br-card br-card--soon" data-cat="arcade soon" data-search="mug run coffee desk runner arcade coming soon">
-            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
-            <div class="br-card__screen">
-              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="320" height="200" fill="#2b1d3f"/>
-                <circle cx="70" cy="40" r="60" fill="#3a2856"/>
-                <path d="M0 140h320v60H0z" fill="#8a5a33"/><path d="M0 140h320v8H0z" fill="#a8703f"/>
-                <g fill="#6e4424"><path d="M20 160h60v4H20zM120 176h80v4h-80zM230 160h70v4h-70z"/></g>
-                <path d="M30 130h-30M44 120H8M36 110H16" stroke="#ffc93c" stroke-width="3" stroke-linecap="round" opacity=".7"/>
-                <path d="M60 92h44v40a8 8 0 0 1-8 8H68a8 8 0 0 1-8-8Z" fill="#f4f1e8"/>
-                <path d="M104 100h7a10 10 0 0 1 0 20h-7" fill="none" stroke="#f4f1e8" stroke-width="6"/>
-                <ellipse cx="82" cy="92" rx="22" ry="5" fill="#5a3112"/>
-                <rect x="66" y="108" width="32" height="10" rx="3" fill="#17a589"/>
-                <path d="M70 84c-6-8 6-12 0-22M90 84c-6-8 6-12 0-22" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".5"/>
-                <g transform="translate(196 110)"><rect width="66" height="18" rx="5" fill="#ff5d5d"/><rect y="18" width="66" height="12" rx="3" fill="#3a2856"/><rect x="6" y="-4" width="50" height="6" rx="3" fill="#c94545"/></g>
-                <rect x="276" y="96" width="30" height="44" rx="3" fill="#b8f24a"/><rect x="282" y="104" width="18" height="4" fill="#11200a"/>
-              </svg>
-            </div>
-            <div class="br-card__body">
-              <h3 class="br-card__title">Mug Run</h3>
-              <p class="br-card__meta">Arcade · Coming soon</p>
-              <p class="br-card__desc">Slide a full mug down the longest desk in the building. Don't spill a drop.</p>
-            </div>
-          </article>
-          <!-- Swivel Chair Grand Prix -->
-          <article class="br-card br-card--soon" data-cat="arcade soon" data-search="swivel chair grand prix racing office arcade coming soon">
-            <span class="br-card__badge br-pill br-pill--soon">Coming soon</span>
-            <div class="br-card__screen">
-              <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="320" height="200" fill="#1a2140"/>
-                <path d="M0 130 320 110v90H0z" fill="#2a3160"/>
-                <g stroke="#f4f1e8" stroke-width="4" stroke-dasharray="18 14" opacity=".5"><path d="M0 168 320 150"/></g>
-                <g fill="#f4f1e8"><rect x="270" y="58" width="10" height="10"/><rect x="290" y="58" width="10" height="10"/><rect x="280" y="68" width="10" height="10"/><rect x="300" y="68" width="10" height="10"/><rect x="270" y="78" width="10" height="10"/><rect x="290" y="78" width="10" height="10"/></g>
-                <rect x="266" y="56" width="3" height="80" fill="#a7aac4"/>
-                <path d="M40 112h-36M52 126H14M46 98H22" stroke="#b8f24a" stroke-width="3" stroke-linecap="round" opacity=".8"/>
-                <g transform="translate(120 52)">
-                  <rect x="22" y="0" width="54" height="62" rx="14" fill="#ff5d5d"/>
-                  <rect x="14" y="58" width="74" height="18" rx="9" fill="#c94545"/>
-                  <rect x="46" y="76" width="8" height="26" fill="#3a4180"/>
-                  <path d="M10 106h80" stroke="#3a4180" stroke-width="6" stroke-linecap="round"/>
-                  <circle cx="12" cy="112" r="7" fill="#0a0c18"/><circle cx="50" cy="114" r="7" fill="#0a0c18"/><circle cx="88" cy="112" r="7" fill="#0a0c18"/>
-                  <circle cx="58" cy="-14" r="14" fill="#ffc93c"/>
-                  <path d="M46 -6c4 8 20 8 24 0" stroke="#1a1205" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-                </g>
-              </svg>
-            </div>
-            <div class="br-card__body">
-              <h3 class="br-card__title">Swivel Chair Grand Prix</h3>
-              <p class="br-card__meta">Arcade · Coming soon</p>
-              <p class="br-card__desc">Three laps of the open-plan office. Mind the water cooler on turn two.</p>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="br-footer" id="contact">
-    <div class="br-wrap">
-      <div class="br-footer__base" style="margin-top:0;border-top:0;padding-top:0">
-        <span>&copy; 2026 Breakroom Arcade. Free to play, funded by ads.</span>
-        <span><a href="../../index.html#about" style="color:inherit">About</a> &middot; <a href="../../index.html#contact" style="color:inherit">Contact</a> &middot; <a href="../../index.html#privacy" style="color:inherit">Privacy</a> &middot; <a href="../../index.html#terms" style="color:inherit">Terms</a></span>
-      </div>
-    </div>
-  </footer>
-
+  <script src="config.js"></script>
+  <script src="shared/physics.js"></script>
+  <script src="shared/ai.js"></script>
+  <script src="shared/match.js"></script>
+  <script src="shared/economy.js"></script>
+  <script src="shared/career.js"></script>
+  <script src="shared/host.js"></script>
+  <script src="art-table.js"></script>
+  <script src="art-rooms.js"></script>
+  <script src="art-icons.js"></script>
+  <script src="avatars.js"></script>
+  <script src="backend.js"></script>
   <script src="engine.js"></script>
   <script src="ui.js"></script>
-  <script src="../../site.js"></script>
+  <script src="shell.js"></script>
 </body>
 </html>
