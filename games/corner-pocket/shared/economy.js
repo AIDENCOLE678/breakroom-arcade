@@ -72,6 +72,7 @@
 
   /* ---------- XP: up for playing well, down for losing and quitting ---------- */
   var XP = { learnerLevel: 5, learnerShare: 0.3, lossShare: 0.2, quitShare: 0.5, pot: 3, potCap: 45, bank: 10, combo: 10, runPer: 5, breakPot: 5, bonusCap: 60, streakStep: 0.1, streakCap: 0.5, underdogCap: 0.25 };
+  var MIN_SHOTS = 4;       // the other player left before this many shots: the winner takes the pot and nothing else, so walk-outs cannot be farmed
   /* m: { venue, won, quit, tally, streak (wins in a row including this one), firstWin, rating, oppRating, level } -> { lines: [[label, xp]], total } */
   function matchXp(m) {
     var v = typeof m.venue === 'string' ? VENUE[m.venue] : m.venue, b = v.xp, t = m.tally || {}, L = [];
@@ -259,7 +260,7 @@
     for (var i = 0; i < U.length; i++) if (a >= U[i][0]) { var q = n / U[i][0], d = Math.abs(q) >= 100 ? 0 : Math.abs(q) >= 10 ? 1 : 2, k = Math.pow(10, d); return String(Math.floor(Math.abs(q) * k) / k * (n < 0 ? -1 : 1)) + U[i][1]; }
   }
   return { MAX_LEVEL: MAX_LEVEL, MAX_COINS: MAX_COINS, xpNeed: xpNeed, levelFloor: levelFloor, levelOf: levelOf, levelInfo: levelInfo, titleOf: titleOf, TITLES: TITLES,
-    VENUES: VENUES, VENUE: VENUE, venuesFor: venuesFor, bestStake: bestStake, levelReward: levelReward, XP: XP, matchXp: matchXp, applyXp: applyXp, ratingDelta: ratingDelta,
+    VENUES: VENUES, VENUE: VENUE, venuesFor: venuesFor, bestStake: bestStake, levelReward: levelReward, XP: XP, MIN_SHOTS: MIN_SHOTS, matchXp: matchXp, applyXp: applyXp, ratingDelta: ratingDelta,
     LEAGUES: LEAGUES, leagueResult: leagueResult, DAILY: DAILY, dailyReward: dailyReward, WHEEL: WHEEL, WHEEL_COST: WHEEL_COST, wheelPrize: wheelPrize, TIP: TIP, tipJar: tipJar, BAIL: BAIL,
     CRATES: CRATES, RARITY: RARITY, crateDrop: crateDrop, CATALOG: CATALOG, ITEMS: ITEMS, CUE_MAX: CUE_MAX, cueStats: cueStats, upgradeCost: upgradeCost, COIN_PACKS: COIN_PACKS, packCoins: packCoins,
     MISSIONS: MISSIONS, MISSION: MISSION, missionReward: missionReward, ACHIEVEMENTS: ACHIEVEMENTS, SEASON: SEASON, seasonReward: seasonReward, TOURNAMENTS: TOURNAMENTS, CHAT: CHAT, START: START, fmt: fmt, nice: nice };

@@ -46,7 +46,7 @@ function create(app) {
       });
       tell(u.id); return list(uid);
     }
-    const id = Number(o.id);
+    const id = typeof o.id === 'object' ? NaN : Number(o.id);
     if (!['accept', 'decline', 'remove', 'block', 'unblock'].includes(what)) return { ok: false, error: 'bad-action' };
     if (!Number.isSafeInteger(id) || id < 1) return { ok: false, error: 'no-user' };
     if (id === uid) return { ok: false, error: 'self' };

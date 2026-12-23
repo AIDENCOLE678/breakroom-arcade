@@ -56,7 +56,7 @@
       function n(v) { return typeof v === 'number' && isFinite(v) ? v : undefined; }
       this._send(1 - seat, { t: 'aim', a: n(m.a), p: n(m.p), x: n(m.x), y: n(m.y), k: n(m.k) });
     } else if (m.t === 'chat') {
-      if (!Object.prototype.hasOwnProperty.call(CHAT, m.id) || t - this.lastChat[seat] < 1200) return; this.lastChat[seat] = t; this._both({ t: 'chat', by: seat, id: m.id });
+      if (typeof m.id !== 'string' || !Object.prototype.hasOwnProperty.call(CHAT, m.id) || t - this.lastChat[seat] < 1200) return; this.lastChat[seat] = t; this._both({ t: 'chat', by: seat, id: m.id });
       if (this.players[1 - seat].bot && this.rnd() < 0.45) { var bs = 1 - seat, reply = { gl: 'gl', nice: 'thanks', wp: 'thanks', gg: 'gg', oops: 'close', hurry: 'oops' }[m.id]; if (reply) setTimeout(function (s) { if (!s.over) s._both({ t: 'chat', by: bs, id: reply }); }, 1400, this); }
     } else if (m.t === 'resign') this.forfeit(seat, 'resign');
   };

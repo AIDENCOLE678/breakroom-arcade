@@ -57,7 +57,7 @@
   function crate(p, kind, ev) { if (!kind) return; p.crates[kind] = (p.crates[kind] || 0) + 1; ev.push({ type: 'crate', crate: kind }); }
   function xp(p, n, why, ev) {
     if (!n) return;
-    var r = E.applyXp(p.xp, n); p.xp = r.xp; if (r.gained > 0) p.season.xp += r.gained;
+    var r = E.applyXp(p.xp, n); p.xp = r.xp; if (n > 0) p.season.xp += n;      // the season track keeps going at the top level
     ev.push({ type: 'xp', delta: r.gained, asked: n, why: why });
     r.ups.forEach(function (u) { coins(p, u.coins, 'level', ev); gems(p, u.gems, 'level', ev); crate(p, u.crate, ev); ev.push({ type: 'level', level: u.level, reward: u }); });
   }
@@ -73,11 +73,15 @@
   function canPlay(p, venueId) { var v = own(E.VENUE, venueId) && E.VENUE[venueId]; if (!v) return no('no-venue'); if (E.levelOf(p.xp) < v.level) return no('level'); if (p.coins < v.stake) return no('coins'); return { ok: true, events: [] }; }
   function payStake(p, venueId) { var c = canPlay(p, venueId); if (!c.ok) return c; var ev = []; coins(p, -E.VENUE[venueId].stake, 'stake', ev); return { ok: true, events: ev }; }
   function refundStake(p, venueId) { var ev = []; coins(p, E.VENUE[venueId].stake, 'refund', ev); return { ok: true, events: ev }; }
-  /* m: { venue, game, won, quit, tally, code, oppRating, friendly?, free? (tournament rounds: no pot, stake was the entry fee) }
+  /* m: { venue, game, won, quit, tally, code, oppRating, friendly?, walkover? (the other player left almost at once), free? (tournament rounds: no pot, stake was the entry fee) }
      The stake must already have been taken with payStake. rnd decides the crate drop. */
   function settle(p, m, now, rnd) {
     var ev = [], v = E.VENUE[m.venue], s = p.stats, t = m.tally || {}, won = !!m.won, day = dayKey(now), lv0 = E.levelOf(p.xp), first = won && p.firstWin !== day, before = p.xp;
     if (m.friendly) return { ok: true, events: ev, xp: { lines: [], total: 0, before: before, after: before }, rating: 0, points: 0 };
+    if (won && m.walkover) {
+      if (!m.free) { coins(p, v.pot, 'pot', ev); s.coinsWon += v.stake; s.biggestWin = Math.max(s.biggestWin, v.stake); } s.played++; s.wins++;
+      return { ok: true, events: ev, xp: { lines: [['They left before it got going', 0]], total: 0, before: before, after: before }, rating: 0, points: 0 };
+    }
     s.played++; ['pots', 'banks', 'combos', 'fouls', 'breakPots'].forEach(function (k) { s[k] += t[k] || 0; });
     s.bestRun = Math.max(s.bestRun, t.bestRun || 0);
     if (won) { s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); if (m.game === '9ball') s.nineWins++; if (m.code === 'nine-break') s.breakNines++; if (!t.fouls) s.cleanWins++; } else { s.losses++; s.streak = 0; if (m.quit) s.quits++; }

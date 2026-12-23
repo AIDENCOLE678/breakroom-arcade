@@ -15,7 +15,7 @@ function create(app) {
   }
   const status = (u) => u.disabled ? 'disabled' : !app.hub.online(u.id) ? 'offline' : app.matches.busy(u.id) ? 'playing' : 'online';
   function row(u) { return { id: u.id, username: u.username, name: u.name, role: u.role, avatar: u.avatar, level: u.level, coins: u.coins, gems: u.gems, rating: u.rating, played: u.played, wins: u.wins, lastSeen: u.last_seen, created: u.created_at, status: status(u), tempPassword: !!u.temp_pass }; }
-  function target(body) { const id = Number(body.id); return Number.isSafeInteger(id) && id > 0 ? accounts.byId(id) : undefined; }
+  function target(body) { const id = typeof body.id === 'object' ? NaN : Number(body.id); return Number.isSafeInteger(id) && id > 0 ? accounts.byId(id) : undefined; }
 
   function overview() {
     const now = Date.now(), day = now - now % 864e5;           // the game's day starts at midnight UTC
@@ -55,6 +55,7 @@ function create(app) {
   async function resetPassword(me, b) {
     const u = target(b); if (!u) return no('no-user', 404); if (u.id === me.id) return no('self');
     const password = tempPassword(); await accounts.setPassword(u.id, password, { temp: true });
+    app.limits.loginUser.reset(u.username.toLowerCase());      // locked out by wrong guesses: the new password must work now
     audit(me, 'reset password', u); return { ok: true, player: row(accounts.byId(u.id)), password };
   }
   function setStatus(me, b) {

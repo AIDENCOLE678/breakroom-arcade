@@ -94,6 +94,7 @@ test('join code and closed registration', async (t) => {
   assert.equal((await s.api('GET', 'health')).needsCode, true);
   const o = { username: 'ann', password: 'long enough', name: 'Ann' };
   assert.equal((await s.api('POST', 'register', o)).error, 'bad-code'); assert.equal((await s.api('POST', 'register', { ...o, code: 'tea' })).error, 'bad-code');
+  assert.equal((await s.api('POST', 'register', { ...o, code: { toString: 1, valueOf: 1 } })).error, 'bad-code');
   assert.equal((await s.api('POST', 'register', { ...o, code: ' Tea-Time ' })).ok, true);
   const c = await serve(t, { registration: 'closed' });
   assert.equal((await c.api('GET', 'health')).canRegister, false); assert.equal((await c.api('POST', 'register', o)).error, 'closed');
@@ -119,8 +120,9 @@ test('bad requests are refused calmly', async (t) => {
   assert.equal((await s.api('POST', 'login', JSON.stringify({ username: 'x'.repeat(9000) }))).status, 413);
   assert.equal((await s.api('POST', 'login', 'a=b', null, { 'Content-Type': 'application/x-www-form-urlencoded' })).status, 415);
   assert.equal((await s.api('GET', 'nothing')).status, 404); assert.equal((await s.api('DELETE', 'me', undefined, a.token)).status, 405);
+  for (const id of [{}, [1], { toString: 1, valueOf: 1 }, null, '1e999']) assert.equal((await s.api('POST', 'friends', { do: 'accept', id }, a.token)).error, 'no-user');
   const c = await s.connect(a.token);
-  for (const m of ['', '{', 'null', '[]', '7', '{"t":5}', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"queue"}', '{"t":"queue","venue":"toString"}', '{"t":"queue","venue":"break-room","game":"chess"}', '{"t":"shoot"}', '{"t":"challenge","to":{}}', '{"t":"challengeReply","id":[1],"accept":true}', '{"t":"roomJoin","code":{"a":1}}', '{"t":"tourneyJoin","id":"constructor"}', '{"t":"rematch"}', '{"t":"house","venue":null}', '{"t":"auth","token":"x"}']) c.send(m);
+  for (const m of ['', '{', 'null', '[]', '7', '{"t":5}', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"queue"}', '{"t":"queue","venue":"toString"}', '{"t":"queue","venue":"break-room","game":"chess"}', '{"t":"shoot"}', '{"t":"challenge","to":{}}', '{"t":"challenge","to":{"toString":1,"valueOf":1}}', '{"t":"challengeReply","id":[1],"accept":true}', '{"t":"roomJoin","code":{"a":1}}', '{"t":"tourneyJoin","id":"constructor"}', '{"t":"rematch"}', '{"t":"house","venue":null}', '{"t":"auth","token":"x"}']) c.send(m);
   c.send({ t: 'ping' }); await c.wait('pong');
   assert.ok(!c.log.some((m) => m.error === 'server')); assert.deepEqual([...new Set(c.log.filter((m) => m.t === 'error').map((m) => m.error))].sort(), ['bad-game', 'no-room', 'no-tournament', 'no-user', 'no-venue']);
   c.send(JSON.stringify({ t: 'chat', id: 'x'.repeat(5000) })); await c.gone(); assert.equal((await s.api('GET', 'health')).ok, true);

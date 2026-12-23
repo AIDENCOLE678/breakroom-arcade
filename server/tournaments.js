@@ -27,6 +27,7 @@ function create(app) {
     const tid = typeof m.id === 'string' && Object.hasOwn(TOURNEY, m.id) ? m.id : null;
     if (!tid) return app.matches.fail(uid, 'no-tournament');
     if (app.matches.busy(uid)) return app.matches.fail(uid, 'in-match');
+    if (!app.limits.challenge.take(uid)) return app.matches.fail(uid, 'rate');
     const l = lobbies.get(tid) || { tid, key: 't' + crypto.randomBytes(8).toString('hex'), uids: [], timer: null, at: 0 };
     const r = db.tx(() => {
       const c = profiles.change(uid, (p) => C.payTourney(p, tid)).r;

@@ -6,7 +6,7 @@ const MAX_SOCKETS = 2000, MAX_BUFFER = 1 << 20, MAX_DROPS = 2000;
 
 function create(app) {
   const { cfg, limits, accounts, profiles } = app;
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, clientTracking: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, clientTracking: true, closeTimeout: cfg.times.closing });      // a client that ignores a close is cut off soon, so it cannot hold a place
   const conns = new Map();                     // user id -> connection
   let presenceT = null, lastPresence = '', closing = false;
   const social = new Map();                    // user id -> timer for a pending "your friend's status changed"
@@ -32,6 +32,7 @@ function create(app) {
     ws.on('pong', () => { c.alive = true; });
     ws.on('error', () => {});                  // 'close' always follows
     ws.on('message', (data, binary) => {
+      if (ws.readyState !== 1) return;         // told to leave: a client that keeps talking after its session ended is not listened to
       c.alive = true;
       if (!c.bucket.take()) { if (++c.drops > MAX_DROPS) ws.close(1008, 'too many messages'); return; }
       if (binary) return;

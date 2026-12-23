@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 const TIMES = {
   challenge: 30000, room: 10 * 60000, rematch: 30000,
   tourneyFill: 25000, tourneyBreak: 5000,
-  heartbeat: 25000, authWait: 8000, presence: 1000, pairTick: 1000,
+  heartbeat: 25000, authWait: 8000, closing: 5000, presence: 1000, pairTick: 1000,
   session: 30 * 864e5
 };
 const LIMITS = {
@@ -19,7 +19,8 @@ const LIMITS = {
   apiIp: [600, 10000],
   apiUser: [150, 10000],
   friendAdd: [30, 10 * 60000],
-  challenge: [15, 60000],
+  challenge: [15, 60000],           // also joining rooms and tournaments
+  matchStart: [20, 60000],          // matches one player can start, however they start (rematches included)
   socketRate: [60, 150]             // messages a second, burst
 };
 

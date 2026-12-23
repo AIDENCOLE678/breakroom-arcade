@@ -123,3 +123,9 @@ test('a result that cannot be saved returns the stakes, and calls a tournament o
   await Promise.all([a, b].map((x) => x.next('matchStart'))); a.send({ t: 'resign' }); await Promise.all([a, b].map((x) => x.wait('tourney', (m) => m.state === 'off'))); assert.deepEqual([s.coins(a.id), s.coins(b.id)], [1000, 1000]);
   C.settle = settle; b.send({ t: 'resign' }); await b.wait('matchEnd'); await sleep(80); assert.equal(b.count('matchStart'), 2, 'no further rounds'); assert.equal(s.coins(b.id), 1000); assert.equal(s.app.matches.busy(a.id) || s.app.matches.busy(b.id), false); assert.equal(s.app.tourneys.live(), 0);
 });
+
+test('joining and leaving a tournament again and again is limited, and never costs the entry', async (t) => {
+  const s = await serve(t, { limits: { challenge: [3, 60000] } }), a = await s.player('ann'); ready(s, a);
+  for (let i = 0; i < 3; i++) { a.send({ t: 'tourneyJoin', id: CUP.id }); await a.next('tourney', (m) => m.state === 'waiting'); a.send({ t: 'tourneyLeave' }); await a.next('tourney', (m) => m.state === 'off'); }
+  a.send({ t: 'tourneyJoin', id: CUP.id }); assert.equal((await a.next('error')).error, 'rate'); assert.equal(s.coins(a.id), 1000); assert.equal(s.app.db.q('SELECT COUNT(*) AS n FROM stakes').get().n, 0);
+});

@@ -7,7 +7,7 @@ const E = require('../../games/corner-pocket/shared/economy.js');
 const { serve, Client, sleep, until } = require('./helpers.js');
 
 test('soak: random play, then every coin is accounted for', async (t) => {
-  const N = 24, big = [1e9, 60000], s = await serve(t, { limits: { registerIp: big, apiIp: big, apiUser: big, friendAdd: big, challenge: big, loginIp: big, loginUser: big }, times: { tourneyFill: 150, tourneyBreak: 5, challenge: 300, rematch: 400, room: 600, pairTick: 20 } });
+  const N = 24, big = [1e9, 60000], s = await serve(t, { limits: { registerIp: big, apiIp: big, apiUser: big, friendAdd: big, challenge: big, matchStart: big, loginIp: big, loginUser: big }, times: { tourneyFill: 150, tourneyBreak: 5, challenge: 300, rematch: 400, room: 600, pairTick: 20 } });
   const problems = [], q = s.app.db.q; s.app.log = (x) => problems.push(x);
   const regs = await Promise.all(Array.from({ length: N }, (_, i) => s.register('soak' + i)));
   regs.forEach((r) => s.app.profiles.change(r.user.id, (p) => { p.xp = 600; p.coins += 4000; return { ok: true, events: [{ type: 'coins', delta: 4000, why: 'test' }] }; }));

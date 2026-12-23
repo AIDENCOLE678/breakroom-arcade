@@ -95,6 +95,7 @@ function create(app) {
           const { row, p, r } = profiles.change(s.uid, staked ? (pr) => C.payStake(pr, o.venue) : null);
           if (!r.ok) throw new Refuse(s.uid, r.error);
           if (row.disabled) throw new Refuse(s.uid, 'disabled');
+          if (o.kind !== 'tourney' && !limits.matchStart.take(s.uid)) throw new Refuse(s.uid, 'rate');
           if (staked) profiles.hold(id, s.uid, E.VENUE[o.venue].stake);
           return Hosts.publicPlayer(s.uid, row.name, p);
         });
@@ -127,7 +128,7 @@ function create(app) {
           if (!uid) return null;
           profiles.release(m.id, uid);
           const foe = m.pubs[1 - seat], won = res.winner === seat;
-          const { r } = profiles.change(uid, (p) => C.settle(p, { venue: m.venue, game: m.game, won, quit: res.quitter === seat, tally: res.tally[seat], code: res.code, oppRating: foe.rating, friendly: m.kind === 'friendly', free: m.kind === 'tourney' }, now, profiles.rnd));
+          const { r } = profiles.change(uid, (p) => C.settle(p, { venue: m.venue, game: m.game, won, quit: res.quitter === seat, tally: res.tally[seat], code: res.code, oppRating: foe.rating, friendly: m.kind === 'friendly', free: m.kind === 'tourney', walkover: res.quitter === 1 - seat && res.tally[0].shots + res.tally[1].shots < E.MIN_SHOTS }, now, profiles.rnd));
           const staked = m.kind === 'stake' || m.kind === 'house';
           q('INSERT INTO history (match_id, user_id, at, venue, game, kind, opp_id, opp_name, opp_bot, won, code, coins, xp, rating) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
             .run(m.id, uid, now, m.venue, m.game, m.kind, m.uids[1 - seat], foe.name, foe.bot ? 1 : 0, won ? 1 : 0, String(res.code), staked ? (won ? v.stake : -v.stake) : 0, r.xp.after - r.xp.before, r.rating);
@@ -181,7 +182,7 @@ function create(app) {
 
   /* ---------- challenges ---------- */
   function challenge(uid, m) {
-    const to = Number(m.to), friendly = m.friendly === true;
+    const to = typeof m.to === 'object' ? NaN : Number(m.to), friendly = m.friendly === true;
     if (!Number.isSafeInteger(to) || to < 1) return fail(uid, 'no-user');
     if (to === uid) return fail(uid, 'self');
     const bad = checkTable(m) || (busy(uid) ? 'in-match' : null); if (bad) return fail(uid, bad);
@@ -265,6 +266,7 @@ function create(app) {
   function connected(uid) {
     const at = playing.get(uid);
     if (at) { send(uid, at.m.host.startMsg(at.seat, true)); at.m.host.setConnected(at.seat, true); return; }
+    const e = queued.get(uid); if (e) send(uid, { t: 'queued', venue: e.venue, game: e.game });          // a second screen took over: it must know a match may start
     if (roomOf.has(uid)) sendRoom(roomOf.get(uid));
     for (const c of challenges.values()) if (c.to === uid) send(uid, Object.assign({ t: 'challenge' }, pubChallenge(c)));
     app.tourneys.connected(uid);

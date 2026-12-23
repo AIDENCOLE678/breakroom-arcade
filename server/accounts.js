@@ -89,7 +89,7 @@ function create(app) {
     return token;
   }
 
-  function sameCode(given) { const a = Buffer.from(sha(String(given === undefined || given === null ? '' : given).trim())), b = Buffer.from(sha(cfg.joinCode)); return crypto.timingSafeEqual(a, b); }
+  function sameCode(given) { const a = Buffer.from(sha(typeof given === 'string' || typeof given === 'number' ? String(given).trim() : '')), b = Buffer.from(sha(cfg.joinCode)); return crypto.timingSafeEqual(a, b); }
 
   async function register(o, ip, ua) {
     if (cfg.registration === 'closed') return { error: 'closed' };
@@ -136,10 +136,11 @@ function create(app) {
   /* end every session of a user (except one), and drop a socket that was using one of them */
   function endSessions(uid, keep) { q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(uid, keep || ''); if (app.hub) app.hub.dropSessions(uid, keep); }
 
-  async function setPassword(uid, password, { temp, keep } = {}) {
+  /* was: only if the password is still this one. An admin's reset must not be undone by a change that was already on its way */
+  async function setPassword(uid, password, { temp, keep, was } = {}) {
     if (!okPassword(password)) return { error: 'bad-password' };
     const h = await hasher.hash(password);
-    q('UPDATE users SET pass_hash = ?, temp_pass = ? WHERE id = ?').run(h, temp ? 1 : 0, uid);
+    if (!q('UPDATE users SET pass_hash = ?, temp_pass = ? WHERE id = ? AND pass_hash = COALESCE(?, pass_hash)').run(h, temp ? 1 : 0, uid, was || null).changes) return { error: 'bad-login' };
     endSessions(uid, keep); return {};
   }
   async function changePassword(me, hash, o) {
@@ -148,7 +149,7 @@ function create(app) {
     if (!limits.loginUser.take(key)) return { error: 'rate' };
     if (typeof o.old !== 'string' || o.old.length > 200 || !await hasher.verify(o.old, me.pass_hash)) return { error: 'bad-login' };
     limits.loginUser.reset(key);
-    return setPassword(me.id, o.new, { keep: hash });
+    return setPassword(me.id, o.new, { keep: hash, was: me.pass_hash });
   }
   function rename(uid, name) { const n = cleanName(name); if (!n) return { error: 'bad-name' }; q('UPDATE users SET name = ? WHERE id = ?').run(n, uid); return { user: byId(uid) }; }
   function sweep() { const now = Date.now(); q('DELETE FROM sessions WHERE expires_at <= ?').run(now); q('DELETE FROM signins WHERE at < ?').run(now - 400 * 864e5); }

@@ -148,3 +148,31 @@ test('league rewards from last week arrive after the hello', async (t) => {
   await s.api('GET', 'me', undefined, r.token);
   const c = await s.connect(r.token), m = await c.wait('profile'); assert.equal(m.why, 'week'); assert.ok(m.events.some((e) => e.type === 'league' && e.to === 1)); assert.equal(m.profile.league.tier, 1);
 });
+
+test('a second screen that takes over while queued is told so', async (t) => {
+  const s = await serve(t), a = await s.player('ann'); a.send({ t: 'queue', ...table({ game: '9ball' }) }); await a.next('queued');
+  const a2 = await s.connect(a.token), m = await a2.wait('queued'); assert.equal(m.venue, 'break-room'); assert.equal(m.game, '9ball'); assert.equal(await a.gone(), 4002);
+  a2.send({ t: 'cancel' }); await a2.next('queued', (x) => x.off); assert.equal(s.app.matches.waiting(), 0);
+});
+
+test('matches cannot be started over and over at machine speed', async (t) => {
+  const s = await serve(t, { limits: { matchStart: [3, 60000] } }), a = await s.player('ann'), b = await s.player('bob'); await pairUp(s, a, b);
+  for (let i = 1; i <= 3; i++) {
+    const end = Promise.all([a.next('matchEnd'), b.next('matchEnd')]); (i % 2 ? a : b).send({ t: 'resign' }); await end; const coins = [s.coins(a.id), s.coins(b.id)];
+    if (i < 3) { const on = Promise.all([a.next('matchStart'), b.next('matchStart')]); a.send({ t: 'rematch', on: true }); b.send({ t: 'rematch', on: true }); await on; continue; }
+    a.send({ t: 'rematch', on: true }); b.send({ t: 'rematch', on: true }); await b.next('rematch', (m) => m.state === 'off');
+    assert.ok(a.log.concat(b.log).some((m) => m.error === 'rate')); assert.deepEqual([s.coins(a.id), s.coins(b.id)], coins, 'and nothing is taken'); assert.equal(held(s), 0);
+  }
+  a.send({ t: 'house', ...table() }); assert.equal((await a.next('error')).error, 'rate');
+});
+
+test('the season track keeps moving at the top level', async (t) => {
+  const s = await serve(t), a = await s.player('ann'), b = await s.player('bob'); s.app.profiles.change(a.id, (p) => { p.xp = E.levelFloor(E.MAX_LEVEL); return { ok: true, events: [] }; });
+  await pairUp(s, a, b); s.app.matches.get(a.id).m.host.match.tally[0].shots = E.MIN_SHOTS; b.send({ t: 'resign' }); const e = await a.next('matchEnd'); assert.equal(e.settle.xp.after, E.levelFloor(E.MAX_LEVEL)); assert.ok(e.settle.xp.total > 0); assert.equal(e.profile.season.xp, e.settle.xp.total);
+});
+
+test('a walk-out before the match got going pays the pot and nothing else', async (t) => {
+  const s = await serve(t), a = await s.player('ann'), b = await s.player('bob'), at = s.coins(a.id); await pairUp(s, a, b); b.send({ t: 'resign' });
+  const e = await a.next('matchEnd'), l = await b.next('matchEnd'); assert.equal(s.coins(a.id), at + STAKE); assert.deepEqual([e.settle.xp.total, e.settle.rating, e.settle.points], [0, 0, 0]);
+  assert.equal(e.profile.xp, 0); assert.equal(e.profile.crates.wood + e.profile.crates.brass + e.profile.crates.onyx, 0); assert.equal(e.profile.stats.wins, 1); assert.ok(l.settle.xp.total < 0);
+});

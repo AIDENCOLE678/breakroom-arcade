@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
-const { serve, Client, tempDir, removeDir, until } = require('./helpers.js');
+const { serve, Client, tempDir, removeDir, sleep, until } = require('./helpers.js');
 const { resolve } = require('../static.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -88,4 +88,14 @@ test('settings that make no sense are refused with a reason', () => {
 test('behind a proxy, limits use the address the proxy saw', async (t) => {
   const s = await serve(t, { trustProxy: 1, limits: { loginIp: [2, 60000] } }), go = (xff) => s.api('POST', 'login', { username: 'u' + Math.random().toString(36).slice(2, 8), password: 'guess guess' }, null, { 'X-Forwarded-For': xff });
   assert.equal((await go('1.1.1.1, 9.9.9.9')).error, 'bad-login'); assert.equal((await go('2.2.2.2, 9.9.9.9')).error, 'bad-login'); assert.equal((await go('3.3.3.3, 9.9.9.9')).error, 'rate', 'a made-up address does not help'); assert.equal((await go('9.9.9.9, 4.4.4.4')).error, 'bad-login');
+});
+
+test('a client that ignores being signed out is not listened to, and is soon cut off', async (t) => {
+  const s = await serve(t, { times: { closing: 400 } }), r = await s.register('ann'), c = await s.connect(r.token), b = await s.player('bob'); let cut = false;
+  c.ws._receiver.removeAllListeners('conclude'); c.ws._socket.on('close', () => { cut = true; });         // never answers the close
+  const other = await s.api('POST', 'login', { username: 'ann', password: 'password-ann' }); assert.equal((await s.api('POST', 'password', { old: 'password-ann', new: 'a brand new one' }, other.token)).ok, true);
+  b.send({ t: 'roomOpen', venue: 'break-room', game: '8ball' }); const code = (await b.wait('room')).code;
+  c.send({ t: 'roomJoin', code }); c.send({ t: 'house', venue: 'break-room', game: '8ball' }); await sleep(150);
+  assert.equal(cut, false); assert.equal(s.app.matches.busy(c.id), false, 'the old session cannot stake coins'); assert.equal(s.coins(c.id), 500);
+  await until(() => cut);
 });

@@ -59,3 +59,11 @@ test('admin: finding players and the numbers at the top', async (t) => {
   x.send({ t: 'house', venue: 'break-room', game: '8ball' }); await x.wait('matchStart'); let o = await get('overview'); assert.equal(o.players, 5); assert.equal(o.online, 1); assert.equal(o.playing, 1); assert.equal(o.liveMatches, 1); assert.equal(o.coins, 4 * 500 + 99999, 'coins at stake still count');
   x.send({ t: 'resign' }); await x.wait('matchEnd'); o = await get('overview'); assert.equal(o.matchesToday, 1); assert.equal(o.coins, 4 * 500 + 99999 - 25); assert.ok(o.signinsToday >= 6);
 });
+
+test('a reset beats a password change that was already on its way, and lifts a lock-out', async (t) => {
+  const { s, post } = await withAdmin(t), r = await s.register('newbie'), login = (password) => s.api('POST', 'login', { username: 'newbie', password });
+  const [change, reset] = await Promise.all([s.api('POST', 'password', { old: 'password-newbie', new: 'taken over again' }, r.token), post('reset', { id: r.user.id })]);
+  assert.equal(reset.ok, true); assert.equal((await login('taken over again')).error, 'bad-login', 'change said ' + (change.error || 'ok')); assert.equal((await login(reset.password)).ok, true);
+  for (let i = 0; i < 11; i++) await login('wrong guess ' + i); assert.equal((await login(reset.password)).error, 'rate');
+  const again = await post('reset', { id: r.user.id }); assert.equal((await login(again.password)).ok, true);
+});

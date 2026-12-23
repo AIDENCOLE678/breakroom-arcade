@@ -45,6 +45,8 @@ Each table has a base XP value. Everything else is a share of it.
 | Run of 3 or more | +5 per ball, up to 60 |
 | Ball potted on the break | +5 each, up to 25 |
 
+If the other player leaves before four shots have been played, you take the pot but earn no XP, crate, rating or league points.
+
 **You can lose XP but never a level.** XP stops falling at the start of the level you are on.
 
 ## Rating
