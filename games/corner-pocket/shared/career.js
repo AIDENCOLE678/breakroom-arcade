@@ -151,6 +151,7 @@
     p.tip.at = now; coins(p, E.tipJar(E.levelOf(p.xp)), 'tip', ev); return { ok: true, events: ev };
   }
   function claimMission(p, i) {
+    if (typeof i !== 'number' || i % 1 || i < 0) return no('no-mission');
     var m = p.missions.list[i], ev = []; if (!m) return no('no-mission'); if (m.done) return no('claimed'); if (m.n < E.MISSION[m.id].goal) return no('not-done');
     m.done = true; var r = E.missionReward(m.id, E.levelOf(p.xp)); coins(p, r.coins, 'mission', ev); gems(p, r.gems, 'mission', ev); xp(p, r.xp, 'mission', ev); return { ok: true, events: ev, reward: r };
   }

@@ -64,7 +64,7 @@
       case 'shot': case 'skip': case 'aim': case 'chat': case 'reject': case 'oppLeft': case 'oppBack': emit('play', m); break;
       case 'matchEnd': B.match = null; setProfile(m.profile, m.summary); emit('matchEnd', m); break;
       case 'error': if (B.queued) { B.queued = null; emit('queue', null); } emit('error', m); break;
-      case 'challenge': case 'challengeOff': case 'friends': case 'room': case 'rematch': case 'tourney': case 'notice': emit(m.t, m); break;
+      case 'challenge': case 'challengeSent': case 'challengeOff': case 'friends': case 'room': case 'rematch': case 'tourney': case 'notice': emit(m.t, m); break;
     }
   }
 

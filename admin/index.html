@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corner Pocket admin</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#071214">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='2' y='2' width='36' height='36' rx='10' fill='%23e8c57c'/%3E%3Ccircle cx='20' cy='20' r='10' fill='%23071214'/%3E%3Ccircle cx='20' cy='20' r='5' fill='%23f4efe2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&amp;family=Figtree:wght@400;500;600;700&amp;display=swap">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <noscript><p class="noscript">The admin page needs JavaScript.</p></noscript>
+
+  <main id="signin" class="signin" hidden>
+    <form id="signin-form" class="card" novalidate>
+      <h1>Corner Pocket admin</h1>
+      <p class="muted">Sign in with an admin account. Player accounts cannot open this page.</p>
+      <label for="si-user">Username</label>
+      <input id="si-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
+      <label for="si-pass">Password</label>
+      <input id="si-pass" name="password" type="password" autocomplete="current-password" maxlength="200" required>
+      <p id="si-error" class="error" role="alert"></p>
+      <button class="btn btn-gold" type="submit">Sign in</button>
+      <p class="muted small">No admin yet? On the computer that runs the server: <code>node server/cli.js create-admin yourname</code></p>
+    </form>
+  </main>
+
+  <div id="desk" hidden>
+    <header class="top">
+      <h1>Corner Pocket <span>admin</span></h1>
+      <div class="top-side">
+        <span id="who" class="muted"></span>
+        <button id="change-pass" class="btn" type="button">Change password</button>
+        <button id="signout" class="btn" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="page">
+      <p id="temp-warning" class="warning" hidden>You are using a temporary password. Change it now to one only you know.</p>
+      <dl id="overview" class="stats" aria-label="Overview"></dl>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button id="tab-players" role="tab" aria-controls="panel-players" aria-selected="true" type="button">Players</button>
+        <button id="tab-audit" role="tab" aria-controls="panel-audit" aria-selected="false" tabindex="-1" type="button">Admin log</button>
+      </nav>
+
+      <section id="panel-players" role="tabpanel" aria-labelledby="tab-players">
+        <div class="bar">
+          <label class="search" for="search"><span class="sr">Search by name or username</span><input id="search" type="search" placeholder="Search by name or username" autocomplete="off" maxlength="40"></label>
+          <button id="add" class="btn btn-gold" type="button">Add a player</button>
+        </div>
+        <div class="table-wrap"><table id="players"><thead><tr></tr></thead><tbody></tbody></table></div>
+        <p id="players-empty" class="empty" hidden></p>
+        <div id="players-pages" class="pages"></div>
+      </section>
+
+      <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" hidden>
+        <p class="muted">Every change made here or from the command line. Entries cannot be edited or removed.</p>
+        <div class="table-wrap"><table id="audit"><thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Player</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+        <p id="audit-empty" class="empty" hidden>Nothing yet.</p>
+        <div id="audit-pages" class="pages"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="detail" class="drawer" aria-labelledby="d-name"><div id="d-body"></div></dialog>
+  <dialog id="box" class="box" aria-labelledby="box-title"><div id="box-body"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="../games/corner-pocket/shared/economy.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

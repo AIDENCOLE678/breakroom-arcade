@@ -1,0 +1,18 @@
+{
+  "name": "corner-pocket",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Corner Pocket: an original browser pool game by Breakroom Arcade, with accounts, online matches and an admin area.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "office": "node server/index.js --office",
+    "test": "node --test \"server/test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}
