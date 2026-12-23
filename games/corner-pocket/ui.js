@@ -115,7 +115,7 @@
     root.setAttribute('data-kind', 'local'); root.setAttribute('data-mode', ui.mode); chatBtn.hidden = true; ui.balls = K.balls;
     // your own cue's stats count in practice; against the computer or a friend both sides play the house standard
     var st = ui.mode === 'practice' ? me.cue.stats : STD;
-    call('newGame', { mode: ui.mode, difficulty: ui.difficulty, game: ui.game, players: ui.mode === 'cpu' ? [{ name: 'You' }, { name: 'Computer' }] : ui.mode === 'local' ? [{ name: me.name === 'You' ? 'Player 1' : me.name }, { name: 'Player 2' }] : [{ name: 'You' }, { name: 'You' }],
+    call('newGame', { mode: ui.mode, difficulty: ui.difficulty, game: ui.game, players: ui.mode === 'cpu' ? [{ name: 'You' }, { name: bot.name }] : ui.mode === 'local' ? [{ name: me.name === 'You' ? 'Player 1' : me.name }, { name: 'Player 2' }] : [{ name: 'You' }, { name: 'You' }],
       guide: prefs.guide, shotClock: prefs.clock, breaker: ui.mode === 'practice' ? 0 : ui.breaker, cues: [ui.people[0].cue.id, ui.people[1].cue.id], stats: [st, STD], look: { table: K.table, cloth: K.cloth }, balls: K.balls });
     call('setClockPaused', false); plates(true); layout(true);
   }
@@ -148,7 +148,7 @@
     if (st.phase === 'gameOver' && prev && prev.phase !== 'gameOver') paintClock();
   }
   var lastToast = { text: '', at: 0 };
-  function onMessage(m) { status(m.text, m.kind); var n = Date.now(); if (m.text === lastToast.text && n - lastToast.at < 1200) return; lastToast = { text: m.text, at: n }; if (m.kind !== 'turn' || /over to|break/i.test(m.text)) toast(m.text, m.kind || 'info'); }
+  function onMessage(m) { status(m.text, m.kind); var n = Date.now(); if (m.text === lastToast.text && n - lastToast.at < 1200) return; lastToast = { text: m.text, at: n }; if (/Call a pocket\.$/.test(m.text)) return; if (m.kind !== 'turn' || /over to|break/i.test(m.text)) toast(m.text, m.kind || 'info'); }
   function onFoul(f) { var p = $('.cp-plate-' + plateOf(f.by === 1 ? 1 : 0)); if (p && !calm()) { p.classList.remove('is-fouled'); void p.offsetWidth; p.classList.add('is-fouled'); } }
   function onPot(p) { setTimeout(function () { $all('.cp-plate .cp-ball[data-n="' + p.ball + '"]').forEach(function (b) { b.classList.remove('is-popping'); void b.offsetWidth; b.classList.add('is-popping'); }); }, 30); }
   function onGameOver(g) { ui.over = g; if (ui.kind === 'local' && ui.mode !== 'practice') ui.score[g.winner]++; clearTimeout(ui.overT); ui.overT = setTimeout(function () { if (ui.kind === 'local' || ui.end) showOver(); }, calm() ? 400 : 1300); if (ui.kind === 'coin' && ui.end) return; if (ui.kind === 'coin') ui.overT2 = setTimeout(function () { if (ui.open && !ui.end) netState(B.conn === 'open' || B.mode === 'guest' ? 'result' : B.conn); }, 4000); }
@@ -209,7 +209,7 @@
   function renderHint() {
     var st = S, h = '';
     if (myTurn() && st.phase === 'ballInHand') h = st.cueMove === 'kitchen' ? 'Drop the cue ball anywhere behind the line.' : 'Ball in hand: put the cue ball anywhere clear.';
-    else if (myTurn() && st.phase === 'aiming' && st.cueMove && !prefs.bihSeen) h = 'Drag the cue ball to move it' + (st.cueMove === 'kitchen' ? ' behind the line' : '') + ', ' + (touch ? 'drag on the table to aim, then press Shoot.' : 'then aim and pull back to shoot.');
+    else if (myTurn() && st.phase === 'aiming' && st.cueMove && !prefs.bihSeen) h = 'Drag the cue ball to move it' + (st.cueMove === 'kitchen' ? ' behind the line' : '') + ', ' + (touch ? 'tap the table to aim, drag to fine-tune, and press Shoot.' : 'then aim and pull back to shoot.');
     if (st.phase === 'ballInHand') { prefs.bihSeen = 1; savePrefs(); }
     if (h) { hint.innerHTML = ICON.hand + '<span>' + h + '</span>'; hint.hidden = false; } else hint.hidden = true;
   }
@@ -228,7 +228,7 @@
   /* ---------- toasts, status, connection, chat ---------- */
   var KI = { foul: ICON.alert, pot: ICON.check, turn: ICON.arrow, win: ICON.trophy, lose: ICON.info, info: ICON.info };
   function toast(text, kind) {
-    if (!KI[kind]) kind = 'info'; var t = el('div', 'cp-toast is-' + kind, KI[kind] + '<span>' + esc(text) + '</span>'); toasts.appendChild(t); while (toasts.children.length > 2) toasts.removeChild(toasts.firstChild);
+    if (!KI[kind]) kind = 'info'; var t = el('div', 'cp-toast is-' + kind, KI[kind] + '<span>' + esc(text) + '</span>'); t._k = text.slice(0, 12); var old = toasts.lastChild; if (old && old._k === t._k) toasts.removeChild(old); toasts.appendChild(t); while (toasts.children.length > (stage.clientHeight < 330 ? 1 : 2)) toasts.removeChild(toasts.firstChild);
     var life = kind === 'foul' ? 4600 : 2600; setTimeout(function () { t.classList.add('is-leaving'); }, life); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, life + 350);
   }
   function status(text, kind) { $('.cp-status-text').textContent = text || ''; $('.cp-status').setAttribute('data-kind', kind || 'info'); }
@@ -238,7 +238,7 @@
       if (c === 'reconnecting' || c === 'closed' && B.mode === 'online') t = 'Connection lost. Reconnecting, your seat is held.'; else if (c === 'replaced') t = 'You opened the game somewhere else. This table is paused.'; else if (c === 'result') t = 'Waiting for the result...';
       else if (oppGone) t = ui.people[1 - ui.seat].name + ' lost connection. Waiting ' + Math.max(0, Math.ceil((oppGone - Date.now()) / 1000)) + 's before the match is yours.';
     }
-    netBar.hidden = !t; if (t) netBar.textContent = t;
+    netBar.classList.toggle('is-opp', / lost connection\. /.test(t)); netBar.hidden = !t; if (t) netBar.textContent = t;
   }
   function bubble(plate, text) { var b = $('.cp-plate-' + plate + ' .cp-bubble'); if (!b) return; b.textContent = text; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(function () { b.hidden = true; }, 3200); }
   chatPop.innerHTML = E.CHAT.map(function (c) { return '<button type="button" class="cp-phrase" data-chat="' + c.id + '">' + esc(c.text) + '</button>'; }).join('');
@@ -249,6 +249,8 @@
   function paintMeter() { var on = ui.live != null, p = on ? ui.live : ui.slider; meter.style.setProperty('--p', p.toFixed(3)); meter.classList.toggle('is-live', on); $('.cp-meter-val').textContent = Math.round(p * 100) + '%'; }
   function setSlider(v) { ui.slider = clamp(v, 0, 1); range.value = Math.round(ui.slider * 100); call('setPower', ui.slider); paintMeter(); }
   range.addEventListener('input', function () { setSlider(parseInt(range.value, 10) / 100); }); range.addEventListener('keydown', function (e) { e.stopPropagation(); });
+  // once the bar is let go the keys belong to the table again
+  range.addEventListener('pointerdown', function () { window.addEventListener('pointerup', function () { setTimeout(function () { canvas.focus({ preventScroll: true }); }, 0); }, { once: true }); });
   function canShoot() { return !!S && S.phase === 'aiming' && myTurn(); }
   function syncShoot() { shootBtn.disabled = !canShoot(); }
   shootBtn.addEventListener('click', function () { if (!canShoot()) return; if (ui.slider < 0.03) setSlider(0.03); call('setPower', ui.slider); call('shoot'); });
@@ -259,7 +261,7 @@
     var w = []; if (ui.spin.y > 0.1) w.push('top spin'); else if (ui.spin.y < -0.1) w.push('back spin'); if (ui.spin.x > 0.1) w.push('right side'); else if (ui.spin.x < -0.1) w.push('left side');
     var t = w.join(', ') || 'centre'; spinBtn.setAttribute('aria-label', 'Cue ball spin: ' + t); $('.cp-spin-word').textContent = cap(t); spinBtn.classList.toggle('is-set', w.length > 0);
   }
-  spinBtn.addEventListener('click', function () { toggle(spinPop, spinBtn); if (!spinPop.hidden) spinBig.focus({ preventScroll: true }); });
+  spinBtn.addEventListener('click', function () { toggle(spinPop, spinBtn); (spinPop.hidden ? canvas : spinBig).focus({ preventScroll: true }); });
   function spinAt(e) { var r = spinBig.getBoundingClientRect(); setSpin(((e.clientX - r.left) / r.width - 0.5) / 0.36, -((e.clientY - r.top) / r.height - 0.5) / 0.36); }
   spinBig.addEventListener('pointerdown', function (e) { spinBig.setPointerCapture(e.pointerId); spinAt(e); e.preventDefault(); spinBig.focus({ preventScroll: true }); });
   spinBig.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType !== 'mouse' && e.pressure) spinAt(e); });
@@ -279,8 +281,9 @@
   menuBtn.addEventListener('click', function () { if (menuPop.hidden) renderMenu(); toggle(menuPop, menuBtn); });
   menuPop.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var m = b.getAttribute('data-m'), g = b.getAttribute('data-guide'), c = b.getAttribute('data-clock');
-    if (g) { prefs.guide = g; call('setGuide', g); savePrefs(); return renderMenu(); } if (c !== null) { prefs.clock = Number(c); call('setShotClock', prefs.clock); savePrefs(); return renderMenu(); }
-    if (m === 'sound') { sound(); return renderMenu(); } closePops(); if (m === 'fs') fullscreen(); else if (m === 'help') help(); else if (m === 'rack') newRack(); else if (m === 'leave') askLeave();
+    function again(k, v) { renderMenu(); var n = $('[data-' + k + '="' + v + '"]', menuPop); if (n) n.focus({ preventScroll: true }); }
+    if (g) { prefs.guide = g; call('setGuide', g); savePrefs(); return again('guide', g); } if (c !== null) { prefs.clock = Number(c); call('setShotClock', prefs.clock); savePrefs(); return again('clock', c); }
+    if (m === 'sound') { sound(); return again('m', m); } closePops(); if (m === 'fs') fullscreen(); else if (m === 'help') help(); else if (m === 'rack') newRack(); else if (m === 'leave') askLeave();
   });
   function sound() { prefs.sound = !prefs.sound; savePrefs(); call('setSound', prefs.sound); }
   function newRack() { if (ui.kind === 'coin') return; var go = function () { startLocal(Object.assign({}, ui.last, { again: true })); }; if (busy()) confirmBox('Start a new rack?', 'This one will be scrapped.', 'New rack', 'Keep playing', go); else go(); }
@@ -292,7 +295,7 @@
 
   /* ---------- pop-overs and layers ---------- */
   var popEl = null, popOwner = null;
-  function toggle(p, o) { if (popEl === p) return closePops(); closePops(); p.hidden = false; popEl = p; popOwner = o; o.setAttribute('aria-expanded', 'true'); var r = o.getBoundingClientRect(), d = dock.getBoundingClientRect(); p.style.left = clamp(r.left - d.left + r.width / 2 - p.offsetWidth / 2, 0, Math.max(0, d.width - p.offsetWidth)) + 'px'; }
+  function toggle(p, o) { if (popEl === p) return closePops(); closePops(); p.hidden = false; popEl = p; popOwner = o; o.setAttribute('aria-expanded', 'true'); var r = o.getBoundingClientRect(), d = dock.getBoundingClientRect(); p.style.left = clamp(r.left - d.left + r.width / 2 - p.offsetWidth / 2, 0, Math.max(0, d.width - p.offsetWidth)) + 'px'; var f = p !== spinPop && $('button', p); if (f) f.focus({ preventScroll: true }); }
   function closePops() { if (popEl) popEl.hidden = true; if (popOwner) popOwner.setAttribute('aria-expanded', 'false'); popEl = popOwner = null; }
   document.addEventListener('pointerdown', function (e) { if (popEl && !popEl.contains(e.target) && !popOwner.contains(e.target)) closePops(); }, true);
   var lastFocus = null;
@@ -308,15 +311,17 @@
   $('.cp-confirm').addEventListener('click', function (e) { var b = e.target.closest('[data-cf]'); if (!b && e.target !== e.currentTarget) return; var cb = confirmCb; confirmCb = null; closeModal('.cp-confirm'); if (b && b.getAttribute('data-cf') === 'yes' && cb) cb(); });
   function kbd(k) { return '<kbd>' + k + '</kbd>'; }
   $('.cp-help').innerHTML = '<div class="cp-sheet is-wide" role="dialog" aria-modal="true" aria-labelledby="cp-h-t"><button type="button" class="cp-key cp-x" data-close aria-label="Close">' + ICON.close + '</button><h3 id="cp-h-t">How to play</h3><div class="cp-help-grid">' +
-    '<section><h4>Shooting</h4><ul><li><b>Aim</b> by moving the mouse. The ring shows where the cue ball will meet its target.</li><li><b>Hold and pull back</b> for power, then <b>let go</b> to shoot. Esc cancels.</li><li>Or set the power bar and press Shoot. On a phone, drag on the table to aim.</li><li>Tap the white ball in the bar to add spin. The blue line shows where the cue ball goes.</li><li>Scroll, or hold Shift, for very fine aim.</li></ul></section>' +
+    '<section><h4>Shooting</h4><ul><li><b>Aim</b> by moving the mouse. The ring shows where the cue ball will meet its target.</li><li><b>Hold and pull back</b> for power, then <b>let go</b> to shoot. Esc cancels.</li><li>Or set the power bar and press Shoot. On a phone, tap the table to aim, then drag to fine-tune.</li><li>Tap the white ball in the bar to add spin. The blue line shows where the cue ball goes.</li><li>Scroll, or hold Shift, for very fine aim.</li></ul></section>' +
     '<section><h4>8-ball</h4><ul><li>Break from behind the line. Pot one or send four balls to a cushion.</li><li>Your first legal pot after the break decides solids or stripes.</li><li>Hit your own group first, then pot or reach a cushion.</li><li>Clear your group, call a pocket, sink the 8. Early or in the wrong pocket loses.</li></ul><h4>9-ball</h4><ul><li>Always hit the lowest number first. Any legal pot keeps you shooting.</li><li>Whoever sinks the 9 on a legal shot wins.</li></ul></section>' +
     '<section><h4>Fouls</h4><ul><li>A foul, or running out of time, gives the other player ball in hand.</li><li>Three time-outs in a row and you forfeit.</li></ul><h4>Keys</h4><dl><dt>' + kbd('&larr;') + kbd('&rarr;') + '</dt><dd>Aim</dd><dt>' + kbd('&uarr;') + kbd('&darr;') + '</dt><dd>Fine aim</dd><dt>' + kbd('Space') + '</dt><dd>Shoot</dd><dt>' + kbd('B') + '</dt><dd>Pick up the cue ball</dd><dt>' + kbd('M') + '</dt><dd>Sound</dd><dt>' + kbd('F') + '</dt><dd>Full screen</dd></dl></section></div><div class="cp-actions"><button type="button" class="cp-btn is-cta" data-close data-autofocus>Got it</button></div></div>';
   $('.cp-help').addEventListener('click', function (e) { if (e.target === e.currentTarget || e.target.closest('[data-close]')) closeModal('.cp-help'); });
   function help() { closePops(); openModal('.cp-help'); }
 
   /* ---------- results ---------- */
+  // the heading already says who won
+  function reasonOf(o) { var t = String(o.reason || ''), n = S && S.players[o.winner] ? S.players[o.winner].name : ''; ['s!', '!', 's.', '.'].some(function (x) { var k = n + ' win' + x; if (t.slice(-k.length) !== k) return false; t = t.slice(0, -k.length).trim(); return true; }); return t; }
   function showOver() {
-    if (ui.shown || !ui.open) return; if (ui.leaving && ui.end) { ui.leaving = false; ui.shown = true; return leave(); }
+    if (ui.shown || !ui.open) return; if (ui.leaving && ui.end) { ui.leaving = false; ui.shown = true; B.send({ t: 'rematch', on: false }); return leave(); }
     ui.shown = true; netState('open'); netBar.hidden = true; hideLayer('.cp-intro');
     var o = ui.over || {}, coin = ui.kind === 'coin', e = ui.end, won, title, kick, body = '', win, acts;
     if (coin) {
@@ -326,14 +331,14 @@
         if (!m.free) body += '<div class="cp-coins ' + (win ? 'is-up' : 'is-down') + '">' + jewel('coin', 34) + '<b data-count="' + (win ? ui.venue.pot : -ui.venue.stake) + '">' + (win ? '+0' : sign(-ui.venue.stake)) + '</b></div>';
         body += xpBox(st);
       }
-      acts = '<button type="button" class="cp-btn" data-o="lobby">Lobby</button>' + (m.free ? '' : e.canRematch && !foe.bot ? '<button type="button" class="cp-btn is-cta" data-o="rematch" data-autofocus>Rematch</button>' : '') + (m.free || m.friendly ? '' : '<button type="button" class="cp-btn' + (foe.bot || !e.canRematch ? ' is-cta" data-autofocus' : '"') + ' data-o="again">Play again</button>');
+      acts = '<button type="button" class="cp-btn' + (m.free ? ' is-cta' : '') + '" data-o="lobby">' + (m.free ? 'See the bracket' : 'Lobby') + '</button>' + (m.free ? '' : e.canRematch && !foe.bot ? '<button type="button" class="cp-btn is-cta" data-o="rematch" data-autofocus>Rematch</button>' : '') + (m.free || m.friendly ? '' : '<button type="button" class="cp-btn' + (foe.bot || !e.canRematch ? ' is-cta" data-autofocus' : '"') + ' data-o="again">Play again</button>');
     } else {
       var pr = ui.mode === 'practice'; win = pr || ui.mode === 'local' || o.winner === 0; title = pr ? 'Table cleared' : ui.mode === 'cpu' ? (o.winner === 0 ? 'You win' : BOTS[ui.difficulty].name + ' wins') : ui.people[o.winner].name + ' wins'; kick = pr ? 'Practice' : 'Free play';
       if (!pr) body = '<p class="cp-tally">' + esc(ui.people[0].name) + ' <b>' + ui.score[0] + '</b> &ndash; <b>' + ui.score[1] + '</b> ' + esc(ui.people[1].name) + '</p>';
       acts = '<button type="button" class="cp-btn" data-o="lobby">Lobby</button><button type="button" class="cp-btn is-cta" data-o="rack" data-autofocus>' + (pr ? 'Rack again' : 'Next rack') + '</button>';
     }
     var face = coin ? ui.people[e.result.winner] : ui.people[ui.mode === 'practice' ? 0 : o.winner];
-    $('.cp-over').innerHTML = '<div class="cp-sheet cp-result' + (win ? ' is-win' : '') + '" role="dialog" aria-modal="true" aria-labelledby="cp-o-t"><div class="cp-res-av">' + avatar(face.avatar) + '</div><p class="cp-kick">' + esc(kick) + '</p><h3 id="cp-o-t">' + esc(title) + '</h3><p class="cp-why">' + esc(o.reason || '') + '</p>' + body + '<p class="cp-re" role="status" hidden></p><div class="cp-actions">' + acts + '</div></div>';
+    $('.cp-over').innerHTML = '<div class="cp-sheet cp-result' + (win ? ' is-win' : '') + '" role="dialog" aria-modal="true" aria-labelledby="cp-o-t"><div class="cp-res-av">' + avatar(face.avatar) + '</div><p class="cp-kick">' + esc(kick) + '</p><h3 id="cp-o-t">' + esc(title) + '</h3><p class="cp-why">' + esc(reasonOf(o)) + '</p>' + body + '<p class="cp-re" role="status" hidden></p><div class="cp-actions">' + acts + '</div></div>';
     openModal('.cp-over'); animateResult(); if (win) burst();
   }
   function xpBox(st) {
@@ -394,7 +399,7 @@
       call('fromServer', m);
     });
     B.on('matchEnd', function (m) { oppGone = 0; if (ui.kind !== 'coin' || !ui.open) return; ui.end = m; clearTimeout(ui.overT2); var left = (m.result.after || 0) * 1000 + 1600; if (S && S.phase === 'gameOver') { clearTimeout(ui.overT); ui.overT = setTimeout(showOver, ui.leaving ? 0 : 900); } else { clearTimeout(ui.overT); ui.overT = setTimeout(showOver, left + 2500); } });
-    B.on('rematch', function (m) { if (!ui.shown) return; var n = ui.people[1 - ui.seat].name; re(m.state === 'offered' ? n + ' wants a rematch.' : m.state === 'off' ? n + ' has left the table.' : 'Waiting for ' + n + '.'); if (m.state === 'off') { var b = $('.cp-over [data-o="rematch"]'); if (b) b.disabled = true; } });
+    B.on('rematch', function (m) { if (!ui.shown) { if (m.state === 'off' && ui.end) ui.end.canRematch = false; return; } var n = ui.people[1 - ui.seat].name; re(m.state === 'offered' ? n + ' wants a rematch.' : m.state === 'off' ? n + ' has left the table.' : 'Waiting for ' + n + '.'); if (m.state === 'off') { var b = $('.cp-over [data-o="rematch"]'); if (b) b.disabled = true; } });
     B.on('conn', netState);
     B.on('error', function (m) { if (ui.open && ui.shown) { re({ coins: 'Not enough coins for another match here.', network: 'No connection right now.' }[m.error] || 'That did not work. Try from the lobby.'); $all('.cp-over button').forEach(function (b) { b.disabled = false; }); } });
     B.on('matchLost', function () { if (ui.open && ui.kind === 'coin' && !ui.end) { leave(); shell('toast', 'That match has already finished.', 'info'); } });

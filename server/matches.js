@@ -243,6 +243,8 @@ function create(app) {
     if (r.uid === uid) return fail(uid, 'self');
     if (busy(uid)) return fail(uid, 'in-match');
     if (!app.hub.online(r.uid)) return fail(uid, 'offline');
+    // a code can lead to any table: say what the seat costs and take it only on a yes
+    if (!r.friendly && m.ok !== true) return send(uid, { t: 'room', ask: true, code: r.code, venue: r.venue, game: r.game, from: person(r.uid).name });
     const s = start({ seats: [{ uid: r.uid }, { uid }], venue: r.venue, game: r.game, kind: r.friendly ? 'friendly' : 'stake' });
     if (s.ok) return;
     if (s.uid === uid || !s.uid) return fail(uid, s.error);

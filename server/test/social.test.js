@@ -129,3 +129,10 @@ test('joining and leaving a tournament again and again is limited, and never cos
   for (let i = 0; i < 3; i++) { a.send({ t: 'tourneyJoin', id: CUP.id }); await a.next('tourney', (m) => m.state === 'waiting'); a.send({ t: 'tourneyLeave' }); await a.next('tourney', (m) => m.state === 'off'); }
   a.send({ t: 'tourneyJoin', id: CUP.id }); assert.equal((await a.next('error')).error, 'rate'); assert.equal(s.coins(a.id), 1000); assert.equal(s.app.db.q('SELECT COUNT(*) AS n FROM stakes').get().n, 0);
 });
+
+test('a room for coins names its price first, and charges only on a yes', async (t) => {
+  const s = await serve(t), a = await s.player('ann'), b = await s.player('bob'), start = s.coins(b.id);
+  a.send({ t: 'roomOpen', ...table() }); const r = await a.next('room', (x) => x.code); b.send({ t: 'roomJoin', code: r.code });
+  const q = await b.next('room'); assert.equal(q.ask, true); assert.equal(q.venue, r.venue); assert.equal(q.from, 'ann'); assert.equal(s.coins(b.id), start);
+  b.send({ t: 'roomJoin', code: r.code, ok: true }); await b.next('matchStart'); assert.ok(s.coins(b.id) < start);
+});

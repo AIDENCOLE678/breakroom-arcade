@@ -31,7 +31,7 @@
   function enter(j) { if (!j.ok) return j; token = j.token || token; write(TOKEN, token); B.mode = 'online'; B.user = j.user; setProfile(j.profile, j.summary); openSocket(); emit('signedIn', B); return j; }
 
   /* ---------- socket ---------- */
-  var ws = null, retry = 0, retryT = 0, pingT = 0, wantSocket = false;
+  var ws = null, retry = 0, retryT = 0, pingT = 0, asked = 0, wantSocket = false;
   function setConn(c) { if (B.conn !== c) { B.conn = c; emit('conn', c); } }
   function openSocket() {
     wantSocket = true; clearTimeout(retryT); if (ws) return;
@@ -39,9 +39,10 @@
     try { ws = new WebSocket(url); } catch (e) { return again(); }
     var me = ws;
     ws.onopen = function () { me.send(JSON.stringify({ t: 'auth', token: token })); };
-    ws.onmessage = function (e) { if (me !== ws) return; var m; try { m = JSON.parse(e.data); } catch (er) { return; } onMsg(m); };
+    ws.onmessage = function (e) { if (me !== ws) return; asked = 0; var m; try { m = JSON.parse(e.data); } catch (er) { return; } onMsg(m); };
     ws.onclose = function (e) { if (me !== ws) return; ws = null; clearInterval(pingT); if (e.code === 4001) return dropSession(); if (e.code === 4002) { wantSocket = false; setConn('replaced'); return; } if (wantSocket) again(); else setConn('closed'); };
-    pingT = setInterval(function () { raw({ t: 'ping' }); }, 20000);
+    // a line can die without closing (sleep, a change of Wi-Fi): no answer to a ping means hang up and dial again
+    asked = 0; var born = Date.now(); pingT = setInterval(function () { if ((asked || me.readyState === 0) && Date.now() - (asked || born) > 9000) { ws = null; clearInterval(pingT); try { me.close(); } catch (e) { /* already gone */ } again(); } else if (!asked && raw({ t: 'ping' })) asked = Date.now(); }, 5000);
   }
   function again() { ws = null; setConn('reconnecting'); if (B.queued) { B.queued = null; emit('queue', null); } retry++; retryT = setTimeout(openSocket, Math.min(8000, 400 * Math.pow(1.7, retry))); }
   function closeSocket() { wantSocket = false; clearTimeout(retryT); clearInterval(pingT); if (ws) { var w = ws; ws = null; try { w.close(1000); } catch (e) { /* already closed */ } } setConn('closed'); }
@@ -70,7 +71,7 @@
 
   /* ---------- guest: a tiny local server ---------- */
   var local = null;
-  function loadGuest() { var p = null; try { p = JSON.parse(read(GUEST) || 'null'); } catch (e) { p = null; } return p && p.v === 1 ? p : C.create(Date.now()); }
+  function loadGuest() { var p = null; try { p = JSON.parse(read(GUEST) || 'null'); } catch (e) { p = null; } if (p && p.v === 1) return p; p = C.create(Date.now()); p.equip.avatar = 'p' + Math.floor(Math.random() * 10); return p; }
   function saveGuest() { write(GUEST, JSON.stringify(B.profile)); }
   function guestSync(events, why) { saveGuest(); B.summary = C.summary(B.profile, Date.now()); emit('change', B); if (events && events.length) emit('rewards', { events: events, why: why }); }
   var ACTIONS = {
@@ -122,6 +123,9 @@
   B.house = function (venue, game) { if (B.mode === 'online') ask({ t: 'house', venue: venue, game: game }); else guestMatch(venue, game); };   // play a house player now
   B.send = function (m) { if (B.mode === 'online') return raw(m); if (local) local.handle(0, m); return !!local; };       // in-match and social messages
   B.reconnect = function () { if (B.mode === 'online') openSocket(); };
+  // Back, or a link: the browser may keep this page frozen with its line open, so hang up properly and dial again if it is shown once more
+  window.addEventListener('pagehide', function () { if (!ws) return; var w = ws; ws = null; clearInterval(pingT); try { w.close(); } catch (e) { /* already closed */ } });
+  window.addEventListener('pageshow', function (e) { if (e.persisted && wantSocket && !ws) again(); });
   window.addEventListener('online', function () { if (B.mode === 'online' && !ws) { clearTimeout(retryT); openSocket(); } });
   setInterval(function () { if (B.mode === 'guest' && B.profile && !local) { var ev = C.refresh(B.profile, Date.now(), 'guest'); if (ev.length) guestSync(ev, 'week'); else { B.summary = C.summary(B.profile, Date.now()); emit('change', B); } } }, 30000);
   window.CPBackend = B;

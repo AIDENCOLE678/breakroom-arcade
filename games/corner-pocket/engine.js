@@ -516,7 +516,7 @@
     function startTurn(pl, ballInHand) {
       if (net.resolving) return;            // online: the server's state follows in a moment
       if (pl !== turn || ballInHand) run = 0;
-      turn = pl; calledPocket = null; hoverPocket = -1; pullPower = 0; pull = null; pred = null; predKey = '';
+      turn = pl; calledPocket = null; hoverPocket = -1; restAim = aim; hold = null; pullPower = 0; pull = null; pred = null; predKey = '';
       cueMove = isBreak ? 'kitchen' : (ballInHand ? 'anywhere' : null);
       clockLeft = cfg.shotClock; clockTick = -1;
       emit('clock', { left: clockLeft, total: cfg.shotClock, turn: pl, cpu: isCpu(pl), off: !(cfg.shotClock > 0 && cfg.mode !== 'practice') });
@@ -552,7 +552,7 @@
       cue.x = q4(x); cue.y = q4(y); resetBall(cue);
       if (cfg.sound) SFX.place();
       phase = onEight(turn) && calledPocket === null ? 'callPocket' : 'aiming';
-      var dx = pointer.x - cue.x, dy = pointer.y - cue.y; if (hyp(dx, dy) > R) aim = Math.atan2(dy, dx);
+      var dx = pointer.x - cue.x, dy = pointer.y - cue.y; if (hyp(dx, dy) > R) aim = Math.atan2(dy, dx); restAim = aim;
       emitState();
       return true;
     }
@@ -562,7 +562,7 @@
       if (phase !== 'callPocket' && phase !== 'aiming') return false;
       calledPocket = k;
       if (cfg.sound) SFX.call();
-      if (!silent) msg(N(turn) + ' called the ' + POCKET_NAMES[k] + ' pocket.', 'info');
+      if (!silent) msg(N(turn) + ' called the ' + POCKET_NAMES[k] + ' pocket. Tap another to change it.', 'info');
       phase = 'aiming';
       emitState();
       return true;
@@ -646,7 +646,7 @@
 
     function resolveShot() {
       var rec = shot; shot = null; shotsTaken++;
-      if (remote()) { phase = 'waiting'; net.resolving = true; try { announce(rec); } finally { net.resolving = false; } net.wait = true; if (net.auth) takeAuth(net.auth); return; }
+      if (remote()) { phase = 'waiting'; net.resolving = true; try { announce(rec); } finally { net.resolving = false; } net.wait = true; if (net.auth) takeAuth(net.auth); else later(0.5, function () { if (phase === 'waiting') emitState(); }); return; }
       announce(rec);
     }
     // work out what the shot meant, tell the players and move the game on
@@ -1559,7 +1559,20 @@
       return { x: (px - ox) / sc, y: (py - oy) / sc };
     }
     function humanTurn() { return !isCpu(turn) && mine() && phase !== 'gameOver'; }
-    var lastPAng = null;
+    var lastPAng = null, restAim = 0, movedAt = 0, hold = null, tap = null;
+    // The mouse aims by hovering, so a trip to the power bar or Shoot would drag the aim along with it: go back to where it last rested.
+    // After a scroll, a key or a Shift move the aim is held until the mouse really moves, so a nudge does not undo the fine work.
+    function mouseAim(e, p) {
+      if (hold && !e.shiftKey) { if (hyp(e.clientX - hold.x, e.clientY - hold.y) < 7) return; hold = null; }
+      var t = now(); if (t - movedAt > 180) restAim = aim; movedAt = t;
+      setAimTo(p, e.shiftKey); if (e.shiftKey) { restAim = aim; hold = { x: e.clientX, y: e.clientY }; }
+    }
+    // fingers: a tap points the cue there, a drag turns it gently from where it is, so the finger never has to cover the target
+    function dragAim(e, p) {
+      var T = touchAim, a = Math.atan2(p.y - cue.y, p.x - cue.x); if (!T.moved && hyp(e.clientX - T.x, e.clientY - T.y) < 8) return;
+      if (T.moved) aim += angDiff(T.a, a) * 0.4; T.moved = true; T.a = a; restAim = aim; lastPAng = null;
+    }
+    function holdAim() { restAim = aim; lastPAng = null; if (pointer.cx !== undefined) hold = { x: pointer.cx, y: pointer.cy }; }
     function setAimTo(p, fine) {
       var dx = p.x - cue.x, dy = p.y - cue.y; if (hyp(dx, dy) <= R * 0.6) return;
       var a = Math.atan2(dy, dx);
@@ -1573,10 +1586,10 @@
       if (e.cancelable) e.preventDefault();
       var d = e.deltaY || e.deltaX; if (!d) return;
       aim += (d > 0 ? 1 : -1) * (e.shiftKey ? 0.5 : 0.05) * DEG;
-      lastPAng = null;
+      holdAim();
     }
-    function pocketAt(p) {
-      var best = -1, bd = 190;
+    function pocketAt(p, within) {
+      var best = -1, bd = within || 190;
       for (var i = 0; i < 6; i++) { var d = hyp(p.x - POCKETS[i].x, p.y - POCKETS[i].y); if (d < bd) { bd = d; best = i; } }
       return best;
     }
@@ -1599,8 +1612,9 @@
       if (e.cancelable) e.preventDefault();
       if (canvas.focus) { try { canvas.focus({ preventScroll: true }); } catch (er2) { /* ignore */ } }
       if (phase === 'aiming') {
+        tap = p;
         if (cueMove && nearCue(p)) { pickUpCue(); updateCursor(); return; }
-        if (e.pointerType !== 'mouse' && hyp(p.x - cue.x, p.y - cue.y) > R * 5) { touchAim = true; setAimTo(p); return; }
+        if (e.pointerType !== 'mouse' && hyp(p.x - cue.x, p.y - cue.y) > R * 5) { touchAim = { x: e.clientX, y: e.clientY, a: Math.atan2(p.y - cue.y, p.x - cue.x), moved: false }; return; }
         pull = { x: p.x, y: p.y, id: e.pointerId };
         pullPower = 0; phase = 'pulling';
         emitState(); emit('power', { power: 0 });
@@ -1612,9 +1626,9 @@
       updateCursor();
     }
     function onMove(e) {
-      var p = toTable(e); pointer.x = p.x; pointer.y = p.y;
+      var p = toTable(e); pointer.x = p.x; pointer.y = p.y; pointer.cx = e.clientX; pointer.cy = e.clientY;
       if (!humanTurn()) { updateCursor(); return; }
-      if (phase === 'aiming') { if (e.pointerType === 'mouse' || touchAim) setAimTo(p, e.shiftKey); }
+      if (phase === 'aiming') { if (touchAim) dragAim(e, p); else if (e.pointerType === 'mouse') mouseAim(e, p); }
       else if (phase === 'pulling' && pull) {
         var back = -((p.x - pull.x) * Math.cos(aim) + (p.y - pull.y) * Math.sin(aim));
         var np = clamp(back / PULL_MAX, 0, 1);
@@ -1627,11 +1641,11 @@
     function onUp(e) {
       var p = toTable(e);
       try { canvas.releasePointerCapture(e.pointerId); } catch (er) { /* ignore */ }
-      if (touchAim) { touchAim = false; return; }
+      if (touchAim) { var still = !touchAim.moved, was = calledPocket; touchAim = false; recall(p); if (still && was === calledPocket) setAimTo(p); return; }
       if (!humanTurn()) return;
       if (phase === 'pulling') {
         if (pullPower >= 0.02) strike(pullPower, aim, spin, false);
-        else { phase = 'aiming'; pull = null; pullPower = 0; emitState(); }
+        else { phase = 'aiming'; pull = null; pullPower = 0; emitState(); recall(p); }
       } else if (phase === 'ballInHand') {
         if (bih.drag || e.pointerType === 'mouse') { clampBih(p.x, p.y); tryPlace(bih.x, bih.y); }
         bih.drag = false;
@@ -1640,11 +1654,13 @@
       }
       updateCursor();
     }
+    // changed your mind about the 8: a click on another pocket calls that one instead
+    function recall(p) { var k = calledPocket === null || !tap || hyp(p.x - tap.x, p.y - tap.y) > 40 ? -1 : pocketAt(p, 110); if (k >= 0 && k !== calledPocket) doCallPocket(k); }
     function onCancel() {
       touchAim = false; bih.drag = false;
       if (phase === 'pulling') { phase = 'aiming'; pull = null; pullPower = 0; emitState(); }
     }
-    function onLeave() { pointer.inside = false; }
+    function onLeave(e) { pointer.inside = false; if (e.pointerType === 'mouse' && phase === 'aiming' && humanTurn()) { aim = restAim; lastPAng = null; } }
     function keyAllowed(e) {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return false;
       var t = e.target, tag = t && t.tagName ? t.tagName.toLowerCase() : '';
@@ -1666,6 +1682,7 @@
         else if (key === 'ArrowRight') aim += step;
         else if (key === 'ArrowUp') aim -= fine;
         else if (key === 'ArrowDown') aim += fine;
+        if (/^Arrow/.test(key)) holdAim();
         else if ((key === ' ' || key === 'Enter') && phase === 'aiming') { if (!e.repeat) api.shoot(); }
         else if ((key === 'b' || key === 'B') && phase === 'aiming' && cueMove) { pickUpCue(); bih.drag = false; }
         else if (key === 'Escape' && phase === 'pulling') onCancel();
@@ -1696,6 +1713,12 @@
     canvas.style.touchAction = 'none';
     if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0');
     if (!canvas.hasAttribute('aria-label')) canvas.setAttribute('aria-label', 'Pool table. Move to aim, press and pull back to set power, release to shoot.');
+    // a hidden tab is frozen: once back, do not replay a shot that finished long ago
+    function onSeen() {
+      var a = net.auth; if (document.hidden || !remote() || !a || a.t !== 'shot' || !(shot || anim.strike) || a.at + a.seconds * 1000 + 900 > Date.now()) return;
+      shot = null; anim.strike = null; anim.follow = null; takeAuth(a);
+    }
+    document.addEventListener('visibilitychange', onSeen);
     var ro = null;
     if (global.ResizeObserver) { ro = new ResizeObserver(function () { resize(); }); ro.observe(canvas); }
     global.addEventListener('resize', resize);
@@ -1747,7 +1770,7 @@
         canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onCancel);
         canvas.removeEventListener('pointerleave', onLeave); canvas.removeEventListener('wheel', onWheel);
         global.removeEventListener('keydown', onKey); global.removeEventListener('resize', resize);
-        if (ro) ro.disconnect();
+        if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onSeen);
         if (mq) { if (mq.removeEventListener) mq.removeEventListener('change', onMq); else if (mq.removeListener) mq.removeListener(onMq); }
         handlers = {}; cpu = null; timers = [];
       },

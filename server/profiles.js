@@ -5,6 +5,7 @@ const E = require('../games/corner-pocket/shared/economy.js');
 const C = require('../games/corner-pocket/shared/career.js');
 
 const rnd = () => crypto.randomInt(4294967296) / 4294967296;
+const STARTERS = E.CATALOG.avatar.filter((a) => a.via === 'free').map((a) => a.id);      // newcomers get different faces
 const KEYS = Object.keys(C.create(0));         // the only profile fields that ever leave the server
 const MAX_INBOX = 20;
 
@@ -42,7 +43,7 @@ function create(app) {
     });
   }
   function init(uid) {
-    const now = Date.now(), p = C.create(now); C.refresh(p, now, 'u' + uid);
+    const now = Date.now(), p = C.create(now); p.equip.avatar = STARTERS[Math.floor(Math.random() * STARTERS.length)]; C.refresh(p, now, 'u' + uid);
     save(uid, p, '', { coins: 0, gems: 0 }, [{ type: 'coins', delta: p.coins, why: 'welcome' }, { type: 'gems', delta: p.gems, why: 'welcome' }]);
   }
 
