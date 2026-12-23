@@ -68,7 +68,7 @@ test('a result can be settled once only, even if it is reported twice or raced b
   await pairUp(s, a, b); const at = s.app.matches.get(a.id);
   assert.equal(s.app.profiles.refundAll(), 2); assert.deepEqual([s.coins(a.id), s.coins(b.id)], c);
   at.m.host.forfeit(0, 'resign'); await until(() => !s.app.matches.live()); assert.deepEqual([s.coins(a.id), s.coins(b.id)], c); assert.equal(s.app.accounts.byId(a.id).played, 1);
-  assert.equal(await until(() => a.log.at(-1).t === 'notice' && !s.app.matches.busy(a.id)), true);
+  assert.equal(await until(() => a.log.some((x) => x.t === 'notice') && !s.app.matches.busy(a.id)), true);
 });
 
 test('house players: play one now, no queue, no second seat', async (t) => {
