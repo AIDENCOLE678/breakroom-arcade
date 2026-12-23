@@ -21,7 +21,7 @@
 /* ---------- top: plates and pot ---------- */
 .cp-top, .cp-dock { width: 100%; max-width: 1500px; margin: 0 auto; flex: none; }
 .cp-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: clamp(6px, 1vw, 18px); align-items: stretch; }
-.cp-plate { --t: 1; position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 16px 7px 8px; border-radius: 40px 12px 12px 40px; background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 42%), linear-gradient(180deg, #16292d, #0a1719); box-shadow: inset 0 0 0 1px rgba(232, 197, 124, .22), inset 0 1px 0 rgba(255, 255, 255, .12), 0 10px 24px -12px rgba(0, 0, 0, .9); transition: box-shadow .25s, filter .25s; filter: saturate(.75) brightness(.82); }
+.cp-plate { --t: 1; position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 16px 7px 8px; border-radius: 40px 12px 12px 40px; background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 42%), linear-gradient(180deg, #16292d, #0a1719); box-shadow: inset 0 0 0 1px rgba(232, 197, 124, .22), inset 0 1px 0 rgba(255, 255, 255, .12), 0 10px 24px -12px rgba(0, 0, 0, .9); transition: box-shadow .25s, filter .25s; filter: saturate(.85) brightness(.9); }
 .cp-plate-1 { flex-direction: row-reverse; padding: 7px 8px 7px 16px; border-radius: 12px 40px 40px 12px; text-align: right; grid-column: 3; }
 .cp-centre { grid-column: 2; grid-row: 1; }
 .cp-plate.is-active, .cp-plate.is-winner { filter: none; box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 1px 0 rgba(255, 255, 255, .2), 0 0 26px -6px rgba(232, 197, 124, .55), 0 10px 24px -12px rgba(0, 0, 0, .9); }
@@ -66,6 +66,8 @@
 .cp-bubble { position: absolute; top: calc(100% + 8px); left: 34px; z-index: 6; padding: 8px 14px; border-radius: 4px 16px 16px 16px; background: #f7f0dc; color: #1d1608; font: 700 15px/1.2 var(--disp); white-space: nowrap; box-shadow: 0 8px 22px -6px rgba(0, 0, 0, .8); animation: cp-in .18s ease-out; }
 .cp-plate-1 .cp-bubble { left: auto; right: 34px; border-radius: 16px 4px 16px 16px; }
 @keyframes cp-in { from { opacity: 0; transform: translateY(-6px) scale(.94); } }
+
+@media (min-width: 901px) { .cp-plate { width: min(100%, 430px); } .cp-plate-1 { justify-self: end; } .cp-av { width: 62px; height: 62px; } .cp-clock { -webkit-mask: radial-gradient(circle, transparent 26.5px, #000 27px); mask: radial-gradient(circle, transparent 26.5px, #000 27px); } .cp-ball, .cp-slot { width: 20px; height: 20px; } .cp-ball::before { width: 12px; height: 12px; font-size: 8.5px; } .cp-name { font-size: 17px; } }
 
 /* ---------- table ---------- */
 .cp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }

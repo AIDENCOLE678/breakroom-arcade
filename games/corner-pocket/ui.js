@@ -402,5 +402,17 @@
     window.addEventListener('beforeunload', function (e) { if (ui.kind === 'coin' && busy() && !ui.match.friendly) { e.preventDefault(); e.returnValue = ''; } });
   }
   setSpin(0, 0); paintMeter(); app.hidden = true;
-  window.CornerPocketUI = { get game() { return game; }, get state() { return ui; }, startLocal: startLocal, help: help, leave: leave, get playing() { return ui.open; } };
+  /* The first table of a session makes the graphics chip compile everything it needs, which can take seconds.
+     Do it on a small hidden table while the welcome screen is up, so sitting down is instant. */
+  function warm() {
+    if (game || ui.open) return; var K = looks(E.VENUES[0]), t = document.createElement('canvas'), k = 420 / P.OW; t.width = 480; t.height = 300; var c = t.getContext('2d'); c.setTransform(k, 0, 0, k, 30, 30);
+    try { window.CornerPocketArt.paintTable(c, k, { table: K.table, cloth: K.cloth }); window.CornerPocketArt.paintCue(c, 30, 1650, 20, 46, k, K.cue); } catch (e) { /* only a warm-up */ }
+    root.style.visibility = 'hidden'; app.style.zIndex = -1; app.hidden = false; engine(); call('pause', true);
+    c = canvas.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(t, 0, 0, 2, 2); c.restore(); app.hidden = !ui.open; app.style.zIndex = ''; root.style.visibility = '';
+  }
+  var warmed = null;
+  // resolves once the first real frame after the warm-up is on screen
+  function ready() { return warmed || (warmed = new Promise(function (done) { setTimeout(function () { warm(); requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(done, 0); }); }); }, 60); })); }
+  window.addEventListener('load', function () { setTimeout(ready, 350); });
+  window.CornerPocketUI = { get game() { return game; }, get state() { return ui; }, startLocal: startLocal, warm: ready, help: help, leave: leave, get playing() { return ui.open; } };
 })();
