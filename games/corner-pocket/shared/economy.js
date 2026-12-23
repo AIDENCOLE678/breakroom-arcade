@@ -26,6 +26,8 @@
   function titleOf(lv) { return lv >= MAX_LEVEL ? 'Corner Office' : TITLES[Math.min(TITLES.length - 1, Math.floor((lv - 1) / 5))]; }
 
   /* ---------- venues: the coin tables. stake is per person, the winner takes both ---------- */
+  // the table and cloth each venue provides
+  var VENUE_LOOK = { 'break-room': ['oak', 'house'], 'vending-alley': ['steel', 'racing'], 'mail-room': ['oak', 'burgundy'], 'loading-bay': ['steel', 'tournament'], 'night-canteen': ['mahogany', 'house'], 'print-works': ['walnut', 'slate'], 'rooftop': ['walnut', 'racing'], 'server-vault': ['carbon', 'tournament'], 'sky-lobby': ['whiteboard', 'slate'], 'harbour': ['copper', 'tournament'], 'glasshouse': ['whiteboard', 'racing'], 'exchange': ['deco', 'default'], 'velvet': ['ebony', 'burgundy'], 'atrium': ['marble', 'default'], 'clocktower': ['copper', 'camel'], 'alpine': ['oak', 'snow'], 'observatory': ['copper', 'midnight'], 'undersea': ['aquarium', 'default'], 'cloud': ['rosegold', 'plum'], 'aurora': ['neon-frame', 'midnight'], 'lunar': ['starfield', 'default'], 'corner-office': ['corner-office-table', 'default'] };
   var VENUES = [
     ['break-room', 'The Break Room', 25, 1, 'Where every career starts. Mind the kettle.'],
     ['vending-alley', 'Vending Alley', 50, 1, 'Snacks on the left, sharks on the right.'],
@@ -50,7 +52,7 @@
     ['lunar', 'Lunar Headquarters', 2500000000, 88, 'One small tap for a cue ball.'],
     ['corner-office', 'The Corner Office', 5000000000, 94, 'Five billion a seat. You made it.']
   ].map(function (v, i) {
-    return { id: v[0], i: i, name: v[1], stake: v[2], level: v[3], blurb: v[4], pot: v[2] * 2,
+    return { id: v[0], i: i, table: VENUE_LOOK[v[0]][0], cloth: VENUE_LOOK[v[0]][1], name: v[1], stake: v[2], level: v[3], blurb: v[4], pot: v[2] * 2,
       xp: r5(50 + 14 * i + 0.9 * i * i),                    // XP for a win; everything else is a share of this
       points: 10 + 2 * i,                                   // weekly league points for a win
       clock: i < 6 ? 40 : i < 14 ? 35 : 30,                 // seconds per shot before the cue's time stat

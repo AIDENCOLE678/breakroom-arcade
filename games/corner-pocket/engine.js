@@ -1,132 +1,28 @@
-/*! Corner Pocket engine - Breakroom Arcade. Canvas 8-ball pool: table art, physics, input, rules, AI, sound.
-    Self-contained, no dependencies. Exposes window.CornerPocket. */
+/*! Corner Pocket engine - Breakroom Arcade. The table on screen: art, input, local rules flow, AI turns, online play, sound.
+    Physics, rules and AI live in shared/*.js so the server runs exactly the same code. Exposes window.CornerPocket. */
 (function (global) {
   'use strict';
 
-  var VERSION = '3.0.0';
-  var PI = Math.PI, TAU = PI * 2, DEG = PI / 180;
-
-  /* ------------------------------------------------------------------ */
-  /* Table geometry (logical units = mm; origin = top-left cushion nose) */
-  /* ------------------------------------------------------------------ */
-  var W = 2540, H = 1270, R = 34, D = R * 2;
-  var CUSH = 50, WOOD = 132, RAIL = CUSH + WOOD;
-  var OW = W + RAIL * 2, OH = H + RAIL * 2, ASPECT = OW / OH;
-  var KN = 9;                       // knuckle / cushion rounding radius
-  var CA = 104, CJ = 1.0;            // corner: knuckle distance from the corner, jaw slope
-  var SS = 72, SF = 9;             // side: half mouth at the nose line, jaw flare (throat widens into the hole)
-  // pocket cups: circles drawn through both knuckles, so the cushion noses run straight into a round hole
-  var CHD = -20, CHR = Math.sqrt((CA + CHD) * (CA + CHD) + CHD * CHD); // corner: centre on the diagonal just inside the mouth (~2.5 balls wide)
-  var SHD = 30, SHR = Math.sqrt(SS * SS + SHD * SHD);                  // side: centre set back behind the nose line
-
-  /* Physics */
-  var G = 9810, MU_S = 0.2, ROLL_A = 300, ROLL_C = 0.42, SPIN_DEC = 26;
-  var E_BALL = 0.94, E_CUSH = 0.78;
-  var MIN_SPEED = 160, MAX_SPEED = 10350, POW_EXP = 1.45;
-  var H_STEP = 1 / 480, REST_V = 7, EDGE = CA + 4;
-  var PULL_MAX = 460, CUE_LEN = 1650;
-  var HEAD = { x: W * 0.25, y: H / 2 }, FOOT = { x: W * 0.75, y: H / 2 };
-  var POCKET_NAMES = ['top-left corner', 'top side', 'top-right corner', 'bottom-left corner', 'bottom side', 'bottom-right corner'];
+  var VERSION = '4.0.0';
+  var P0 = global.CornerPocketPhysics, AI = global.CornerPocketAI, Art = global.CornerPocketArt || null;
+  var PI = P0.PI, TAU = P0.TAU, DEG = P0.DEG, W = P0.W, H = P0.H, R = P0.R, D = P0.D, CUSH = P0.CUSH, RAIL = P0.RAIL, OW = P0.OW, OH = P0.OH, ASPECT = P0.ASPECT, KN = P0.KN;
+  var MAX_SPEED = P0.MAX_SPEED, H_STEP = P0.H_STEP, PULL_MAX = P0.PULL_MAX, CUE_LEN = P0.CUE_LEN, HEAD = P0.HEAD, FOOT = P0.FOOT;
+  var POCKET_NAMES = P0.POCKET_NAMES, CUSHIONS = P0.CUSHIONS, CAPS = P0.CAPS, POCKETS = P0.POCKETS;
+  var groupOf = P0.groupOf, groupBalls = P0.groupBalls, clamp = P0.clamp, hyp = P0.hyp, powerToSpeed = P0.powerToSpeed, speedToPower = P0.speedToPower, angDiff = P0.angDiff;
+  var newBall = P0.newBall, rotateBall = P0.rotateBall, stepWorld = P0.stepWorld, applyStrike = P0.applyStrike, newRecord = P0.newRecord, makeRecorder = P0.makeRecorder;
+  var pastMouth = P0.pastMouth, judge = P0.judge, judge9 = P0.judge9, cloneBalls = P0.cloneBalls;
+  function q4(v) { return Math.round(v * 1e4) / 1e4; }
 
   var BALL_RGB = {
     0: [247, 245, 238], 1: [246, 192, 22], 2: [30, 82, 210], 3: [216, 38, 42], 4: [104, 48, 158],
     5: [244, 122, 26], 6: [20, 132, 70], 7: [132, 30, 34], 8: [20, 20, 22]
   };
   function baseRGB(n) { return BALL_RGB[n > 8 ? n - 8 : n]; }
-  function ballColor(n) { var c = baseRGB(n); return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
-  function groupOf(n) { return n > 0 && n < 8 ? 'solids' : (n > 8 ? 'stripes' : null); }
-  function groupBalls(g) { return g === 'solids' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]; }
-
-  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
-  function hyp(x, y) { return Math.sqrt(x * x + y * y); }
-  function powerToSpeed(p) { return MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.pow(clamp(p, 0, 1), POW_EXP); }
-  function speedToPower(v) { return Math.pow(clamp((v - MIN_SPEED) / (MAX_SPEED - MIN_SPEED), 0, 1), 1 / POW_EXP); }
-  function gauss() { var u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); }
-  function angDiff(a, b) { var d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; }
-  function prng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-
-  /* Cushion pieces: point lists ordered so that the solid cushion lies on the (dy,-dx) side */
-  function mirX(p) { return { x: W - p.x, y: p.y }; }
-  function mirY(p) { return { x: p.x, y: H - p.y }; }
-  function mapPts(pts, f, rev) { var o = pts.map(f); if (rev) o.reverse(); return o; }
-  var TOP_L = [{ x: CA - CJ * CUSH, y: -CUSH }, { x: CA, y: 0 }, { x: W / 2 - SS, y: 0 }, { x: W / 2 - SS - SF, y: -CUSH }];
-  var LEFT = [{ x: -CUSH, y: H - CA + CJ * CUSH }, { x: 0, y: H - CA }, { x: 0, y: CA }, { x: -CUSH, y: CA - CJ * CUSH }];
-  var CUSHIONS = [
-    TOP_L,
-    mapPts(TOP_L, mirX, true),
-    mapPts(TOP_L, mirY, true),
-    mapPts(TOP_L, function (p) { return mirY(mirX(p)); }, false),
-    LEFT,
-    mapPts(LEFT, mirX, true)
-  ];
-
-  /* Collision capsules: cushion lines offset by KN into the rubber, radius KN => exact rounded knuckles */
-  var CAPS = (function () {
-    var caps = [];
-    CUSHIONS.forEach(function (pts) {
-      var lines = [], i;
-      for (i = 0; i < pts.length - 1; i++) {
-        var a = pts[i], b = pts[i + 1], dx = b.x - a.x, dy = b.y - a.y, L = hyp(dx, dy);
-        var ux = dx / L, uy = dy / L, nx = uy, ny = -ux;
-        lines.push({ ax: a.x + nx * KN, ay: a.y + ny * KN, bx: b.x + nx * KN, by: b.y + ny * KN, ux: ux, uy: uy });
-      }
-      var q = [{ x: lines[0].ax - lines[0].ux * 40, y: lines[0].ay - lines[0].uy * 40 }];
-      for (i = 1; i < lines.length; i++) {
-        var l1 = lines[i - 1], l2 = lines[i];
-        var den = l1.ux * l2.uy - l1.uy * l2.ux;
-        var t = ((l2.ax - l1.ax) * l2.uy - (l2.ay - l1.ay) * l2.ux) / den;
-        q.push({ x: l1.ax + l1.ux * t, y: l1.ay + l1.uy * t });
-      }
-      var ll = lines[lines.length - 1];
-      q.push({ x: ll.bx + ll.ux * 40, y: ll.by + ll.uy * 40 });
-      for (i = 0; i < q.length - 1; i++) {
-        var dx2 = q[i + 1].x - q[i].x, dy2 = q[i + 1].y - q[i].y;
-        caps.push({ ax: q[i].x, ay: q[i].y, bx: q[i + 1].x, by: q[i + 1].y, dx: dx2, dy: dy2, l2: dx2 * dx2 + dy2 * dy2 });
-      }
-    });
-    return caps;
-  })();
-
-  /* Pockets. The hole ("bowl") starts exactly at the mouth line between the two knuckles: the felt opens
-     straight into it. Physics: a ball whose centre crosses the mouth line drops (no dead zone in the jaws). */
-  function orientCW(pts) {
-    var a = 0; for (var i = 0; i < pts.length; i++) { var p = pts[i], q = pts[(i + 1) % pts.length]; a += p.x * q.y - q.x * p.y; }
-    return a < 0 ? pts.slice().reverse() : pts;
+  function ballColor(n, set) {
+    if (Art && Art.ballColor) { try { return Art.ballColor(set || 'classic', n); } catch (e) { /* fall through */ } }
+    var c = baseRGB(n); return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
   }
-  var POCKETS = (function () {
-    function finish(o, k1, k2, P) {
-      var mx = (k1.x + k2.x) / 2, my = (k1.y + k2.y) / 2, tx = k2.x - k1.x, ty = k2.y - k1.y, L = hyp(tx, ty);
-      o.mx = mx; o.my = my; o.tx = tx / L; o.ty = ty / L; o.half = L / 2;
-      o.throat = orientCW(o.throat);
-      // half-plane beyond the mouth line (used to clip the bowl so it is flush with the nose line)
-      var B = 900;
-      o.beyond = [{ x: mx - o.tx * B, y: my - o.ty * B }, { x: mx + o.tx * B, y: my + o.ty * B },
-        { x: mx + o.tx * B + o.dir.x * B, y: my + o.ty * B + o.dir.y * B }, { x: mx - o.tx * B + o.dir.x * B, y: my - o.ty * B + o.dir.y * B }];
-      return o;
-    }
-    function corner(id, sx, sy) {
-      var ox = sx < 0 ? 0 : W, oy = sy < 0 ? 0 : H;
-      function P(x, y) { return { x: ox - sx * x, y: oy - sy * y }; }
-      var c = P(-CHD, -CHD), jl = CA - CJ * CUSH;
-      return finish({
-        id: id, kind: 'corner', x: c.x, y: c.y, r: CHR, cupR: CHR + 6, capR: CHR + 16,
-        dir: { x: sx * Math.SQRT1_2, y: sy * Math.SQRT1_2 }, minCos: 0.32,
-        throat: [P(CA, 0), P(jl, -CUSH), P(-CUSH, jl), P(0, CA)],
-        aims: [P(10, 10), P(26, -6), P(-6, 26)]
-      }, P(CA, 0), P(0, CA), P);
-    }
-    function side(id, sy) {
-      function P(x, y) { return { x: W / 2 + x, y: sy < 0 ? y : H - y }; }
-      var c = P(0, -SHD);
-      return finish({
-        id: id, kind: 'side', x: c.x, y: c.y, r: SHR, cupR: SHR + 6, capR: SHR + 16,
-        dir: { x: 0, y: sy }, minCos: 0.5,
-        throat: [P(-SS, 0), P(-SS - SF, -CUSH), P(SS + SF, -CUSH), P(SS, 0)],
-        aims: [P(0, -4), P(-14, -4), P(14, -4)]
-      }, P(-SS, 0), P(SS, 0), P);
-    }
-    return [corner(0, -1, -1), side(1, -1), corner(2, 1, -1), corner(3, -1, 1), side(4, 1), corner(5, 1, 1)];
-  })();
+
   // hole outline = throat polygon + bowl circle (both clockwise so nonzero clipping is a clean union)
   function holePath(c, p) {
     c.beginPath();
@@ -134,309 +30,6 @@
     c.moveTo(p.x + p.r, p.y); c.arc(p.x, p.y, p.r, 0, TAU, false); c.closePath();
   }
   function beyondPath(c, p) { polyPath(c, p.beyond); }
-  // depth past the mouth line (positive = inside the pocket)
-  function pastMouth(p, x, y) { return (x - p.mx) * p.dir.x + (y - p.my) * p.dir.y; }
-
-  /* ------------------------------------------------------------------ */
-  /* Physics                                                            */
-  /* ------------------------------------------------------------------ */
-  function newBall(n) {
-    return { n: n, x: 0, y: 0, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, on: true, moving: false, sink: null, m: [0, 1, 0, 0, 0, -1, -1, 0, 0], rv: 0, rc: 0 };
-  }
-
-  function rotateBall(b, h) {
-    var ax = b.wx, ay = b.wy, az = b.wz, w = Math.sqrt(ax * ax + ay * ay + az * az);
-    if (w < 1e-6) return;
-    var th = w * h; ax /= w; ay /= w; az /= w;
-    var s = Math.sin(th), c = Math.cos(th), t = 1 - c;
-    var r0 = t * ax * ax + c, r1 = t * ax * ay - s * az, r2 = t * ax * az + s * ay;
-    var r3 = t * ax * ay + s * az, r4 = t * ay * ay + c, r5 = t * ay * az - s * ax;
-    var r6 = t * ax * az - s * ay, r7 = t * ay * az + s * ax, r8 = t * az * az + c;
-    var m = b.m, i, a0, a1, a2;
-    for (i = 0; i < 3; i++) {
-      a0 = m[i]; a1 = m[3 + i]; a2 = m[6 + i];
-      m[i] = r0 * a0 + r1 * a1 + r2 * a2;
-      m[3 + i] = r3 * a0 + r4 * a1 + r5 * a2;
-      m[6 + i] = r6 * a0 + r7 * a1 + r8 * a2;
-    }
-    b.rv++;
-    if (++b.rc > 120) { b.rc = 0; orthonormalize(m); }
-  }
-  function orthonormalize(m) {
-    // columns c0, c1; c2 = c0 x c1
-    var x0 = m[0], y0 = m[3], z0 = m[6], l = Math.sqrt(x0 * x0 + y0 * y0 + z0 * z0);
-    x0 /= l; y0 /= l; z0 /= l;
-    var x1 = m[1], y1 = m[4], z1 = m[7], d = x0 * x1 + y0 * y1 + z0 * z1;
-    x1 -= d * x0; y1 -= d * y0; z1 -= d * z0; l = Math.sqrt(x1 * x1 + y1 * y1 + z1 * z1);
-    x1 /= l; y1 /= l; z1 /= l;
-    m[0] = x0; m[3] = y0; m[6] = z0; m[1] = x1; m[4] = y1; m[7] = z1;
-    m[2] = y0 * z1 - z0 * y1; m[5] = z0 * x1 - x0 * z1; m[8] = x0 * y1 - y0 * x1;
-  }
-
-  function integrateBall(b, h, visual) {
-    var ux = b.vx + R * b.wy, uy = b.vy - R * b.wx;
-    var us = Math.sqrt(ux * ux + uy * uy), sp;
-    if (us > 1.5) {
-      var dec = MU_S * G * h;
-      if (3.5 * dec >= us) {
-        b.vx -= ux / 3.5; b.vy -= uy / 3.5;
-        b.wx = b.vy / R; b.wy = -b.vx / R;
-      } else {
-        var fx = ux / us, fy = uy / us;
-        b.vx -= dec * fx; b.vy -= dec * fy;
-        b.wx += 2.5 * dec * fy / R; b.wy -= 2.5 * dec * fx / R;
-      }
-      var k = 1 - ROLL_C * h; b.vx *= k; b.vy *= k;
-    } else {
-      sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-      if (sp > 0) {
-        var ns = sp - (ROLL_A + ROLL_C * sp) * h;
-        if (ns <= 0) { b.vx = 0; b.vy = 0; } else { b.vx *= ns / sp; b.vy *= ns / sp; }
-      }
-      b.wx = b.vy / R; b.wy = -b.vx / R;
-    }
-    if (b.wz) { var dz = SPIN_DEC * h; if (Math.abs(b.wz) <= dz) b.wz = 0; else b.wz -= b.wz > 0 ? dz : -dz; }
-    sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-    if (sp < REST_V && Math.abs(b.wx) * R < REST_V && Math.abs(b.wy) * R < REST_V) {
-      b.vx = b.vy = b.wx = b.wy = b.wz = 0; b.moving = false; return;
-    }
-    b.x += b.vx * h; b.y += b.vy * h;
-    if (visual) rotateBall(b, h);
-  }
-
-  function cushionCollide(b, sink) {
-    var rr = R + KN, rr2 = rr * rr;
-    for (var i = 0; i < CAPS.length; i++) {
-      var c = CAPS[i];
-      var px = b.x - c.ax, py = b.y - c.ay;
-      var t = (px * c.dx + py * c.dy) / c.l2;
-      if (t < 0) t = 0; else if (t > 1) t = 1;
-      var qx = c.ax + c.dx * t, qy = c.ay + c.dy * t;
-      var dx = b.x - qx, dy = b.y - qy, d2 = dx * dx + dy * dy;
-      if (d2 >= rr2) continue;
-      var d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
-      b.x = qx + nx * rr; b.y = qy + ny * rr;
-      var vn = b.vx * nx + b.vy * ny;
-      if (vn < 0) {
-        var sp = hyp(b.vx, b.vy) || 1, ix = b.vx / sp, iy = b.vy / sp;
-        var e = E_CUSH - 0.1 * Math.min(1, -vn / 7000);
-        b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
-        var tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty;
-        var dvt = -vt * 0.05;
-        var eng = -b.wz * R * 0.22, rt = (-iy) * tx + ix * ty;
-        dvt += eng * rt * Math.min(1, -vn / 1200);
-        b.vx += tx * dvt; b.vy += ty * dvt;
-        b.wz *= 0.5; b.wx *= 0.45; b.wy *= 0.45;
-        b.moving = true;
-        if (sink) sink.cushion(b, -vn);
-      }
-    }
-  }
-
-  function capture(b, k, sink) {
-    var p = POCKETS[k];
-    b.sink = { p: k, t: 0, x: b.x, y: b.y, v: hyp(b.vx, b.vy) };
-    b.on = false; b.moving = false;
-    b.vx = b.vy = b.wx = b.wy = b.wz = 0;
-    if (sink) sink.pot(b, k, p);
-  }
-
-  function pocketCheck(b, sink) {
-    for (var k = 0; k < 6; k++) {
-      var p = POCKETS[k], dx = b.x - p.mx, dy = b.y - p.my;
-      if (dx * p.dir.x + dy * p.dir.y > 0 && Math.abs(dx * p.tx + dy * p.ty) < p.half + R) { capture(b, k, sink); return; }
-    }
-    if (b.x < -R || b.x > W + R || b.y < -R || b.y > H + R) {
-      var best = 0, bd = Infinity;
-      for (k = 0; k < 6; k++) { var dd = hyp(b.x - POCKETS[k].x, b.y - POCKETS[k].y); if (dd < bd) { bd = dd; best = k; } }
-      capture(b, best, sink);
-    }
-  }
-
-  function stepWorld(bs, h, sink, visual) {
-    var i, j, b, c, n = bs.length, any = false;
-    for (i = 0; i < n; i++) {
-      b = bs[i];
-      if (!b.on || !b.moving) continue;
-      any = true;
-      integrateBall(b, h, visual);
-    }
-    if (!any) return false;
-    var DD = D * D;
-    for (i = 0; i < n; i++) {
-      b = bs[i]; if (!b.on) continue;
-      for (j = i + 1; j < n; j++) {
-        c = bs[j]; if (!c.on || (!b.moving && !c.moving)) continue;
-        var dx = c.x - b.x, dy = c.y - b.y;
-        if (dx > D || dx < -D || dy > D || dy < -D) continue;
-        var d2 = dx * dx + dy * dy;
-        if (d2 >= DD) continue;
-        var d = Math.sqrt(d2), nx, ny;
-        if (d < 1e-6) { nx = 1; ny = 0; d = 0; } else { nx = dx / d; ny = dy / d; }
-        var rel = (b.vx - c.vx) * nx + (b.vy - c.vy) * ny;
-        if (rel > 0) {
-          var jm = rel * (1 + E_BALL) * 0.5;
-          b.vx -= jm * nx; b.vy -= jm * ny; c.vx += jm * nx; c.vy += jm * ny;
-          b.moving = true; c.moving = true;
-          if (sink) sink.hit(b, c, rel);
-        }
-        var ov = (D - d) * 0.5 + 0.0005;
-        b.x -= nx * ov; b.y -= ny * ov; c.x += nx * ov; c.y += ny * ov;
-      }
-    }
-    for (i = 0; i < n; i++) {
-      b = bs[i]; if (!b.on) continue;
-      if (b.x > EDGE && b.x < W - EDGE && b.y > EDGE && b.y < H - EDGE) continue;
-      cushionCollide(b, sink);
-      if (b.on) pocketCheck(b, sink);
-    }
-    return true;
-  }
-
-  function applyStrike(cue, angle, speed, spin) {
-    var dx = Math.cos(angle), dy = Math.sin(angle);
-    var sx = spin ? spin.x : 0, sy = spin ? spin.y : 0;
-    cue.vx = dx * speed; cue.vy = dy * speed;
-    var f = sy * (sy < 0 ? 0.85 : 1.1);
-    cue.wx = f * cue.vy / R; cue.wy = -f * cue.vx / R;
-    cue.wz = -0.75 * sx * speed / R;
-    cue.moving = true;
-  }
-
-  function newRecord(by) {
-    return { by: by, firstHit: null, cushionAfter: false, cushionBalls: [], potted: [], scratch: false, eightPocket: null, pots: [], cush: {}, cueTouched: [] };
-  }
-  function makeRecorder(rec, extra) {
-    return {
-      hit: function (a, b, rel) {
-        if (rec.firstHit === null) { if (a.n === 0) rec.firstHit = b.n; else if (b.n === 0) rec.firstHit = a.n; }
-        if (a.n === 0 && rec.cueTouched.indexOf(b.n) < 0) rec.cueTouched.push(b.n);
-        else if (b.n === 0 && rec.cueTouched.indexOf(a.n) < 0) rec.cueTouched.push(a.n);
-        if (extra) extra.hit(a, b, rel);
-      },
-      cushion: function (b, v) {
-        // rail contacts only: rattling a pocket jaw on the way in is not a bank
-        var jaw = false;
-        for (var k = 0; k < 6 && !jaw; k++) if (hyp(b.x - POCKETS[k].mx, b.y - POCKETS[k].my) < 230) jaw = true;
-        if (!jaw) rec.cush[b.n] = (rec.cush[b.n] || 0) + 1;
-        if (b.n !== 0 && rec.cushionBalls.indexOf(b.n) < 0) rec.cushionBalls.push(b.n);
-        if (rec.firstHit !== null) rec.cushionAfter = true;
-        if (extra) extra.cushion(b, v);
-      },
-      pot: function (b, k, p) {
-        if (b.n === 0) rec.scratch = true;
-        else { rec.potted.push(b.n); if (b.n === 8) rec.eightPocket = k; }
-        rec.pots.push({ n: b.n, k: k });
-        if (extra) extra.pot(b, k, p);
-      }
-    };
-  }
-
-  /* travel-distance table for the AI (single ball from stun, no cushions) */
-  var DIST_STEP = 100, DIST = (function () {
-    var out = [];
-    for (var v = 0; v <= MAX_SPEED + DIST_STEP; v += DIST_STEP) {
-      var b = newBall(1); b.vx = v; b.moving = v > 0; var dist = 0, x0 = 0, guard = 0;
-      while (b.moving && guard++ < 20000) { x0 = b.x; integrateBall(b, H_STEP, false); dist += b.x - x0; }
-      out.push(dist);
-    }
-    return out;
-  })();
-  function distFor(v) {
-    var f = clamp(v / DIST_STEP, 0, DIST.length - 1.001), i = Math.floor(f), t = f - i;
-    return DIST[i] + (DIST[i + 1] - DIST[i]) * t;
-  }
-  function speedForDist(d) {
-    var lo = 0, hi = MAX_SPEED * 1.5;
-    for (var it = 0; it < 30; it++) { var mid = (lo + hi) / 2; if (distFor(mid) < d) lo = mid; else hi = mid; }
-    return hi;
-  }
-  function vNeeded(d, vEnd) { return speedForDist(distFor(vEnd) + d); }
-
-  /* geometry helpers */
-  function segDist2(px, py, ax, ay, bx, by) {
-    var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
-    t = clamp(t, 0, 1);
-    var qx = ax + dx * t - px, qy = ay + dy * t - py;
-    return qx * qx + qy * qy;
-  }
-  function segSegDist(ax, ay, bx, by, cx, cy, dx, dy) {
-    var d1x = bx - ax, d1y = by - ay, d2x = dx - cx, d2y = dy - cy;
-    var den = d1x * d2y - d1y * d2x;
-    if (Math.abs(den) > 1e-9) {
-      var t = ((cx - ax) * d2y - (cy - ay) * d2x) / den, u = ((cx - ax) * d1y - (cy - ay) * d1x) / den;
-      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return 0;
-    }
-    return Math.sqrt(Math.min(segDist2(ax, ay, cx, cy, dx, dy), segDist2(bx, by, cx, cy, dx, dy),
-      segDist2(cx, cy, ax, ay, bx, by), segDist2(dx, dy, ax, ay, bx, by)));
-  }
-  function capsClear(ax, ay, bx, by, margin) {
-    var need = R + KN - (margin || 0);
-    for (var i = 0; i < CAPS.length; i++) {
-      var c = CAPS[i];
-      if (segSegDist(ax, ay, bx, by, c.ax, c.ay, c.bx, c.by) < need) return false;
-    }
-    return true;
-  }
-  function ballsClear(bs, ax, ay, bx, by, skipA, skipB, rad) {
-    var r2 = rad * rad;
-    for (var i = 0; i < bs.length; i++) {
-      var b = bs[i];
-      if (!b.on || b.n === skipA || b.n === skipB) continue;
-      if (segDist2(b.x, b.y, ax, ay, bx, by) < r2) return false;
-    }
-    return true;
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Rules judge (shared by the game and the AI simulations)             */
-  /* ------------------------------------------------------------------ */
-  // 9-ball: hit the lowest ball first; any legal pot keeps the turn; the 9 wins whenever it drops on a legal shot
-  function judge9(rec, cx) {
-    var out = { foul: null, nine: null, eight: null, cont: false, respot9: false };
-    var nineDown = rec.potted.indexOf(9) >= 0;
-    if (rec.scratch) out.foul = 'scratch';
-    else if (rec.firstHit === null) out.foul = 'no-contact';
-    else if (rec.firstHit !== cx.lowest) out.foul = 'wrong-first';
-    else if (cx.isBreak && !rec.potted.length && rec.cushionBalls.length < 4) out.foul = 'weak-break';
-    else if (!cx.isBreak && !rec.potted.length && !rec.cushionAfter) out.foul = 'no-rail';
-    if (nineDown) { if (out.foul) out.respot9 = true; else out.nine = out.eight = 'win'; }
-    if (!out.foul && !out.nine) out.cont = rec.potted.length > 0;
-    return out;
-  }
-  function judge(rec, cx) {
-    if (cx.game === '9ball') return judge9(rec, cx);
-    var out = { foul: null, eight: null, assign: null, cont: false, illegalBreak: false, respot8: false };
-    var obj = rec.potted.filter(function (n) { return n !== 8; });
-    var eightDown = rec.potted.indexOf(8) >= 0;
-    if (cx.isBreak) {
-      if (eightDown) out.respot8 = true;
-      if (!rec.potted.length && rec.cushionBalls.length < 4) { out.illegalBreak = true; return out; }
-      if (rec.scratch) { out.foul = 'break-scratch'; return out; }
-      out.cont = rec.potted.length > 0;
-      return out;
-    }
-    if (rec.scratch) out.foul = 'scratch';
-    else if (rec.firstHit === null) out.foul = 'no-contact';
-    else if (cx.tableOpen ? rec.firstHit === 8 : (cx.onEight ? rec.firstHit !== 8 : groupOf(rec.firstHit) !== cx.group)) out.foul = 'wrong-first';
-    else if (!rec.potted.length && !rec.cushionAfter) out.foul = 'no-rail';
-    if (eightDown) {
-      if (!cx.onEight) {
-        var withLast = cx.group && cx.groupLeft.length && cx.groupLeft.every(function (n) { return rec.potted.indexOf(n) >= 0; });
-        out.eight = withLast ? 'lose-with-last' : 'lose-early';
-      } else if (out.foul) out.eight = 'lose-foul';
-      else if (rec.eightPocket !== cx.calledPocket) out.eight = 'lose-pocket';
-      else out.eight = 'win';
-      return out;
-    }
-    if (out.foul) return out;
-    if (cx.tableOpen) {
-      if (obj.length) { out.assign = groupOf(obj[0]); out.cont = true; }
-    } else {
-      out.cont = obj.some(function (n) { return groupOf(n) === cx.group; });
-    }
-    return out;
-  }
 
   /* ------------------------------------------------------------------ */
   /* Sound (WebAudio, synthesized, lazily created on a user gesture)    */
@@ -563,14 +156,13 @@
   /* Ball art: equirectangular textures + per-pixel sphere shading      */
   /* ------------------------------------------------------------------ */
   function mkCanvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
-  var TEX = null; // TEX[n] = [{w,h,data}, ...] levels 512,256,128
-  function buildTextures() {
-    if (TEX) return TEX;
-    TEX = [];
-    for (var n = 0; n <= 15; n++) TEX[n] = buildBallTexture(n);
-    return TEX;
+  var TEX_SETS = {}; // set id -> [ball] -> [{w, data}, ...]: octahedral maps at three sizes, built the first time a ball is drawn
+  function textureFor(set, n) {
+    var T = TEX_SETS[set] || (TEX_SETS[set] = []);
+    return T[n] || (T[n] = buildBallTexture(set, n));
   }
-  function buildBallTexture(n) {
+  // fallback set, also the reference for the classic colours
+  function plainBallTexture(n) {
     var TW = 512, TH = 256, cv = mkCanvas(TW, TH), c = cv.getContext('2d');
     var img = c.createImageData(TW, TH), d = img.data;
     var col = baseRGB(n), stripe = n > 8, isCue = n === 0;
@@ -622,6 +214,13 @@
         c.restore();
       });
     }
+    return cv;
+  }
+  function buildBallTexture(set, n) {
+    var TW = 512, TH = 256, cv = null, c;
+    if (Art && Art.ballTexture) { try { cv = Art.ballTexture(set, n); } catch (e) { if (global.console) console.error(e); } }
+    if (!cv) cv = plainBallTexture(n);
+    c = cv.getContext('2d');
     // resample into an octahedral map: lookups need no trig, just abs/divide
     var eq = c.getImageData(0, 0, TW, TH).data, OS = 320, oc = mkCanvas(OS, OS), ox2 = oc.getContext('2d'), oimg = ox2.createImageData(OS, OS), od = oimg.data;
     for (var j = 0; j < OS; j++) {
@@ -681,16 +280,6 @@
     return g;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Cue styles                                                         */
-  /* ------------------------------------------------------------------ */
-  var CUE_STYLES = {
-    neon: { shaft: ['#e9fbff', '#7fe3ff'], butt: ['#ff2fd6', '#8a2cff', '#22e6ff'], wrap: '#1a0f36', ring: '#7ef9ff', points: '#22e6ff', glow: 'rgba(34,230,255,0.75)', cap: '#120a24' },
-    solar: { shaft: ['#fff0cc', '#ffc46b'], butt: ['#ff4e1a', '#ff9a1f', '#ffd43b'], wrap: '#3a1606', ring: '#ffe08a', points: '#ff3d1f', glow: 'rgba(255,160,40,0.7)', cap: '#2a0f04' },
-    aurora: { shaft: ['#effff8', '#8ff0d0'], butt: ['#2de2c4', '#6f5cff', '#45e07a'], wrap: '#0e2238', ring: '#c4fff1', points: '#b18cff', glow: 'rgba(80,230,190,0.7)', cap: '#0a1626' },
-    classic: { shaft: ['#f3dfb4', '#e0bf82'], butt: ['#6b2a14', '#4a1a0b', '#2a0d05'], wrap: '#26221f', ring: '#d9b45a', points: '#151010', glow: null, cap: '#111' }
-  };
-
   function rrect(c, x, y, w, h, r) {
     c.beginPath();
     c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
@@ -711,202 +300,18 @@
     c.clip('evenodd');
   }
 
-  /* Static table art, rendered once per resize into an offscreen canvas.
-     Look: deep championship cloth under three overhead lamps, dark lacquered mahogany rails,
-     brass pocket plates, leather cups, mother-of-pearl sights. */
-  var CLOTH = { hi: '#1f8f78', mid: '#167562', lo: '#0f5a4b', edge: '#093f35', nose: '#2aa68b' };
-  function drawTable(c, sc) {
-    var rnd = prng(20251126);
-    var X0 = -RAIL, Y0 = -RAIL, TW_ = W + 2 * RAIL, TH_ = H + 2 * RAIL, RR = 70, BZ = 14, i;
-    var LAMPS = [W * 0.18, W * 0.5, W * 0.82];
-
-    // floor shadow + black lacquer frame
-    c.save();
-    c.shadowColor = 'rgba(0,0,0,0.75)'; c.shadowBlur = 60 * sc; c.shadowOffsetY = 22 * sc;
-    rrect(c, X0, Y0, TW_, TH_, RR); c.fillStyle = '#0b0705'; c.fill();
-    c.restore();
-    var fr = c.createLinearGradient(0, Y0, 0, Y0 + TH_);
-    fr.addColorStop(0, '#2a1a12'); fr.addColorStop(0.5, '#120a06'); fr.addColorStop(1, '#070403');
-    rrect(c, X0, Y0, TW_, TH_, RR); c.fillStyle = fr; c.fill();
-
-    // mahogany rail top
-    var WX = X0 + BZ, WY = Y0 + BZ, WW = TW_ - BZ * 2, WH = TH_ - BZ * 2, WR = RR - BZ;
-    var wg = c.createLinearGradient(0, WY, 0, WY + WH);
-    wg.addColorStop(0, '#5c2a13'); wg.addColorStop(0.5, '#4a210f'); wg.addColorStop(1, '#3a190b');
-    rrect(c, WX, WY, WW, WH, WR); c.fillStyle = wg; c.fill();
-    // thin brass inlay between frame and rail
-    var gold = c.createLinearGradient(X0, Y0, X0 + TW_, Y0 + TH_);
-    gold.addColorStop(0, '#f7dc9c'); gold.addColorStop(0.3, '#b8873e'); gold.addColorStop(0.55, '#ffeec4'); gold.addColorStop(0.8, '#a87a34'); gold.addColorStop(1, '#e9c47a');
-    rrect(c, WX - 1, WY - 1, WW + 2, WH + 2, WR + 1); c.strokeStyle = gold; c.lineWidth = 3.5; c.stroke();
-
-    var rails = [
-      { poly: [{ x: WX, y: WY }, { x: WX + WW, y: WY }, { x: W + CUSH, y: -CUSH }, { x: -CUSH, y: -CUSH }], horiz: true, a: WY, b: -CUSH },
-      { poly: [{ x: WX, y: WY + WH }, { x: WX + WW, y: WY + WH }, { x: W + CUSH, y: H + CUSH }, { x: -CUSH, y: H + CUSH }], horiz: true, a: WY + WH, b: H + CUSH },
-      { poly: [{ x: WX, y: WY }, { x: -CUSH, y: -CUSH }, { x: -CUSH, y: H + CUSH }, { x: WX, y: WY + WH }], horiz: false, a: WX, b: -CUSH },
-      { poly: [{ x: WX + WW, y: WY }, { x: W + CUSH, y: -CUSH }, { x: W + CUSH, y: H + CUSH }, { x: WX + WW, y: WY + WH }], horiz: false, a: WX + WW, b: W + CUSH }
-    ];
-    rails.forEach(function (rl) {
-      c.save();
-      rrect(c, WX, WY, WW, WH, WR); c.clip();
-      polyPath(c, rl.poly); c.clip();
-      var len = rl.horiz ? WW : WH, start = rl.horiz ? WX : WY;
-      // fine figured grain
-      for (var k = 0; k < 110; k++) {
-        var across = rl.a + (rl.b - rl.a) * rnd(), amp = 0.5 + rnd() * 2.4, ph = rnd() * 10, fq = 0.002 + rnd() * 0.005;
-        c.beginPath();
-        for (var s = 0; s <= len; s += 30) {
-          var wob = Math.sin(s * fq + ph) * amp + Math.sin(s * fq * 3.1 + ph * 2) * amp * 0.35;
-          var px = rl.horiz ? start + s : across + wob, py = rl.horiz ? across + wob : start + s;
-          if (s === 0) c.moveTo(px, py); else c.lineTo(px, py);
-        }
-        var dark = rnd() < 0.7;
-        c.strokeStyle = dark ? 'rgba(20,6,0,' + (0.08 + rnd() * 0.22).toFixed(3) + ')' : 'rgba(255,170,110,' + (0.03 + rnd() * 0.06).toFixed(3) + ')';
-        c.lineWidth = 0.6 + rnd() * 2.2; c.stroke();
-      }
-      // rounded rail profile: dark outer roll, glossy crown, shadowed inner lip
-      var bg = rl.horiz ? c.createLinearGradient(0, rl.a, 0, rl.b) : c.createLinearGradient(rl.a, 0, rl.b, 0);
-      bg.addColorStop(0, 'rgba(0,0,0,0.55)'); bg.addColorStop(0.1, 'rgba(0,0,0,0.12)');
-      bg.addColorStop(0.3, 'rgba(255,200,150,0.10)'); bg.addColorStop(0.4, 'rgba(255,225,190,0.30)'); bg.addColorStop(0.5, 'rgba(255,200,150,0.06)');
-      bg.addColorStop(0.8, 'rgba(0,0,0,0.12)'); bg.addColorStop(1, 'rgba(0,0,0,0.55)');
-      c.fillStyle = bg; polyPath(c, rl.poly); c.fill();
-      // overhead lamp reflections in the lacquer
-      var spots = rl.horiz ? LAMPS : [H / 2];
-      spots.forEach(function (sp) {
-        var mx = rl.horiz ? sp : (rl.a + rl.b) / 2 - (rl.b - rl.a) * 0.1, my = rl.horiz ? (rl.a + rl.b) / 2 - (rl.b - rl.a) * 0.1 : sp;
-        c.save(); c.translate(mx, my); c.scale(rl.horiz ? 5 : 0.7, rl.horiz ? 0.7 : 4);
-        var lr = c.createRadialGradient(0, 0, 0, 0, 0, 50);
-        lr.addColorStop(0, 'rgba(255,240,215,0.34)'); lr.addColorStop(0.5, 'rgba(255,240,215,0.1)'); lr.addColorStop(1, 'rgba(255,240,215,0)');
-        c.fillStyle = lr; c.fillRect(-50, -50, 100, 100); c.restore();
-      });
-      c.restore();
-    });
-    // mitre joints
-    c.strokeStyle = 'rgba(15,4,0,0.65)'; c.lineWidth = 2;
-    [[WX, WY, -CUSH, -CUSH], [WX + WW, WY, W + CUSH, -CUSH], [WX, WY + WH, -CUSH, H + CUSH], [WX + WW, WY + WH, W + CUSH, H + CUSH]].forEach(function (s) {
-      c.beginPath(); c.moveTo(s[0] + (s[2] - s[0]) * 0.3, s[1] + (s[3] - s[1]) * 0.3); c.lineTo(s[2], s[3]); c.stroke();
-    });
-
-    // cloth
-    var fg = c.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.62);
-    fg.addColorStop(0, CLOTH.hi); fg.addColorStop(0.45, CLOTH.mid); fg.addColorStop(0.8, CLOTH.lo); fg.addColorStop(1, CLOTH.edge);
-    c.fillStyle = fg; c.fillRect(-CUSH, -CUSH, W + CUSH * 2, H + CUSH * 2);
-    var nc = mkCanvas(160, 160), nx = nc.getContext('2d'), nimg = nx.createImageData(160, 160), nd = nimg.data;
-    for (i = 0; i < nd.length; i += 4) { var val = rnd() < 0.5 ? 0 : 255; nd[i] = nd[i + 1] = nd[i + 2] = val; nd[i + 3] = Math.floor(rnd() * 13); }
-    nx.putImageData(nimg, 0, 0);
-    c.save();
-    c.beginPath(); c.rect(-CUSH, -CUSH, W + CUSH * 2, H + CUSH * 2); c.clip();
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = c.createPattern(nc, 'repeat'); c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-    c.restore();
-    // nap: faint brushed streaks running head to foot
-    for (i = 0; i < 320; i++) {
-      var yy = rnd() * (H + CUSH * 2) - CUSH, xx = rnd() * W, ll = 120 + rnd() * 500;
-      c.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.025)';
-      c.lineWidth = 1 + rnd() * 2; c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx + ll, yy + (rnd() - 0.5) * 3); c.stroke();
-    }
-    // three overhead lamps
-    LAMPS.forEach(function (lx) {
-      c.save(); c.translate(lx, H / 2); c.scale(1, 1.25);
-      var lg = c.createRadialGradient(0, 0, 0, 0, 0, 560);
-      lg.addColorStop(0, 'rgba(255,248,225,0.13)'); lg.addColorStop(0.5, 'rgba(255,248,225,0.05)'); lg.addColorStop(1, 'rgba(255,248,225,0)');
-      c.fillStyle = lg; c.fillRect(-600, -600, 1200, 1200); c.restore();
-    });
-    c.fillStyle = 'rgba(255,255,255,0.28)';
-    [HEAD, FOOT].forEach(function (s) { c.beginPath(); c.arc(s.x, s.y, 5, 0, TAU); c.fill(); });
-    c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(HEAD.x - 1.2, 0, 2.4, H);
-    // cushions cast a soft shadow onto the bed
-    [[0, 0, 0, 1], [0, H, 0, -1], [0, 0, 1, 0], [W, 0, -1, 0]].forEach(function (s) {
-      var horiz = s[2] === 0, g2 = horiz ? c.createLinearGradient(0, s[1], 0, s[1] + s[3] * 36) : c.createLinearGradient(s[0], 0, s[0] + s[2] * 36, 0);
-      g2.addColorStop(0, 'rgba(0,20,15,0.5)'); g2.addColorStop(1, 'rgba(0,20,15,0)');
-      c.fillStyle = g2;
-      if (horiz) c.fillRect(0, s[3] > 0 ? 0 : H - 36, W, 36); else c.fillRect(s[2] > 0 ? 0 : W - 36, 0, 36, H);
-    });
-    c.restore();
-
-    // pockets: brass plate on the rail, then a deep leather cup that the cushion noses run straight into
-    POCKETS.forEach(function (p) {
-      c.save(); woodClip(c);
-      var pr = p.r + (p.kind === 'corner' ? 34 : 28);
-      c.save(); c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 10 * sc; c.shadowOffsetY = 3 * sc;
-      var plate = c.createRadialGradient(p.x - p.dir.x * 20, p.y - p.dir.y * 20, p.r * 0.6, p.x, p.y, pr);
-      plate.addColorStop(0, '#5a3d14'); plate.addColorStop(0.55, '#8c6424'); plate.addColorStop(0.72, '#f2d58f'); plate.addColorStop(0.84, '#c39446'); plate.addColorStop(1, '#6b4718');
-      c.beginPath(); c.arc(p.x, p.y, pr, 0, TAU); c.fillStyle = plate; c.fill();
-      c.restore();
-      c.lineWidth = 2; c.strokeStyle = 'rgba(40,22,4,0.85)'; c.stroke();
-      // brushed sheen across the plate
-      var sh = c.createLinearGradient(p.x - pr, p.y - pr, p.x + pr, p.y + pr);
-      sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.45, 'rgba(255,250,230,0.22)'); sh.addColorStop(0.55, 'rgba(255,250,230,0)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = sh; c.beginPath(); c.arc(p.x, p.y, pr, 0, TAU); c.fill();
-      c.restore();
-
-      c.save(); beyondPath(c, p); c.clip();
-      holePath(c, p);
-      // leather cup: darkest at the back where the ball drops, lighter leather lip at the rim
-      var hg = c.createRadialGradient(p.x, p.y, p.r * 0.1, p.x, p.y, p.r * 1.3);
-      hg.addColorStop(0, '#000'); hg.addColorStop(0.7, '#020101'); hg.addColorStop(0.95, '#0a0705'); hg.addColorStop(1, '#120c08');
-      c.fillStyle = hg; c.fill();
-      // inner wall catching the lamp on the far side
-      c.save(); c.clip();
-      c.beginPath(); c.arc(p.x - p.dir.x * p.r * 0.12, p.y - p.dir.y * p.r * 0.12, p.r * 0.92, 0, TAU);
-      c.strokeStyle = 'rgba(0,0,0,0.75)'; c.lineWidth = p.r * 0.22; c.stroke();
-      c.restore();
-      // cloth rolling over the mouth into the cup
-      var lip = c.createLinearGradient(p.mx, p.my, p.mx + p.dir.x * 20, p.my + p.dir.y * 20);
-      lip.addColorStop(0, 'rgba(10,52,43,0.85)'); lip.addColorStop(0.5, 'rgba(3,18,14,0.4)'); lip.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = lip; holePath(c, p); c.fill();
-      c.restore();
-      // brass rim edge around the cup on the rail side
-      c.save(); woodClip(c);
-      c.beginPath(); c.arc(p.x, p.y, p.r + 1.5, 0, TAU); c.strokeStyle = 'rgba(255,226,150,0.55)'; c.lineWidth = 2.5; c.stroke();
-      c.restore();
-    });
-
-    // cushions: cloth-covered rubber with a lit nose line
-    CUSHIONS.forEach(function (pts) {
-      var a = pts[1], b = pts[2], dx = b.x - a.x, dy = b.y - a.y, L = hyp(dx, dy), nx2 = dy / L, ny2 = -dx / L;
-      cushionPath(c, pts); c.closePath();
-      var cg = c.createLinearGradient(a.x, a.y, a.x + nx2 * CUSH, a.y + ny2 * CUSH);
-      cg.addColorStop(0, CLOTH.nose); cg.addColorStop(0.12, CLOTH.mid); cg.addColorStop(0.6, CLOTH.lo); cg.addColorStop(1, '#073129');
-      c.fillStyle = cg; c.fill();
-      cushionPath(c, pts);
-      c.strokeStyle = 'rgba(200,255,235,0.32)'; c.lineWidth = 2; c.stroke();
-      var p0 = pts[pts.length - 1], p1 = pts[0];
-      c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y);
-      c.strokeStyle = 'rgba(10,3,0,0.75)'; c.lineWidth = 5; c.stroke();
-    });
-    c.save(); woodClip(c);
-    c.strokeStyle = 'rgba(255,200,140,0.22)'; c.lineWidth = 2;
-    CUSHIONS.forEach(function (pts) {
-      var p0 = pts[pts.length - 1], p1 = pts[0], dx = p1.x - p0.x, dy = p1.y - p0.y, L = hyp(dx, dy), nx3 = -dy / L, ny3 = dx / L;
-      c.beginPath(); c.moveTo(p0.x - nx3 * 3, p0.y - ny3 * 3); c.lineTo(p1.x - nx3 * 3, p1.y - ny3 * 3); c.stroke();
-    });
-    c.restore();
-
-    // mother-of-pearl sights set in brass
-    function sight(x, y) {
-      c.beginPath(); c.arc(x, y, 10, 0, TAU);
-      var rg = c.createRadialGradient(x - 3, y - 3, 1, x, y, 10);
-      rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.5, '#eaf0f2'); rg.addColorStop(0.8, '#bfd0d6'); rg.addColorStop(1, '#8a9aa0');
-      c.fillStyle = rg; c.fill(); c.strokeStyle = '#c9a04f'; c.lineWidth = 2.5; c.stroke();
-    }
-    var my = CUSH + WOOD * 0.47;
-    for (i = 1; i < 8; i++) { if (i === 4) continue; sight(W * i / 8, -my); sight(W * i / 8, H + my); }
-    for (i = 1; i < 4; i++) { sight(-my, H * i / 4); sight(W + my, H * i / 4); }
-
-    var vg = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, OW * 0.62);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.7, 'rgba(0,0,0,0.05)'); vg.addColorStop(1, 'rgba(0,0,0,0.3)');
-    rrect(c, WX, WY, WW, WH, WR); c.fillStyle = vg; c.fill();
+  /* Static table art lives in art-table.js; this plain table only shows if that file failed to load */
+  function drawTable(c, sc, look) {
+    if (Art && Art.paintTable) { try { Art.paintTable(c, sc, look); return; } catch (e) { if (global.console) console.error(e); } }
+    rrect(c, -RAIL, -RAIL, OW, OH, 60); c.fillStyle = '#4a210f'; c.fill();
+    c.fillStyle = '#167562'; c.fillRect(-CUSH, -CUSH, W + CUSH * 2, H + CUSH * 2);
+    POCKETS.forEach(function (p) { holePath(c, p); c.fillStyle = '#050302'; c.fill(); });
+    CUSHIONS.forEach(function (pts) { cushionPath(c, pts); c.closePath(); c.fillStyle = '#0f5a4b'; c.fill(); });
   }
 
   /* ------------------------------------------------------------------ */
   /* Game factory                                                       */
   /* ------------------------------------------------------------------ */
-  var AI_PARAMS = {
-    easy: { aim: 1.5 * DEG, pow: 0.12, sims: 0, breakPow: 0.86, top: 3 },
-    medium: { aim: 0.55 * DEG, pow: 0.06, sims: 5, breakPow: 0.95, top: 1 },
-    hard: { aim: 0.16 * DEG, pow: 0.03, sims: 10, breakPow: 1, top: 1 }
-  };
-
   var GUIDES = ['full', 'standard', 'pro'];
   function clockVal(v, def) { v = Number(v); return v === 0 || (v >= 10 && v <= 120) ? v : def; }
 
@@ -915,15 +320,18 @@
     var canvas = opts.canvas;
     if (!canvas || !canvas.getContext) throw new Error('CornerPocket.createGame needs a canvas');
     var ctx = canvas.getContext('2d');
-    buildTextures();
 
     var cfg = {
-      mode: opts.mode || 'cpu', difficulty: opts.difficulty || 'medium', cueStyle: CUE_STYLES[opts.cueStyle] ? opts.cueStyle : 'neon',
+      mode: opts.mode || 'cpu', difficulty: opts.difficulty || 'medium',
       players: normPlayers(opts.players), sound: opts.sound !== false,
       game: opts.game === '9ball' ? '9ball' : '8ball',
       shotClock: clockVal(opts.shotClock, 45),
-      guide: GUIDES.indexOf(opts.guide) >= 0 ? opts.guide : 'standard'
+      guide: GUIDES.indexOf(opts.guide) >= 0 ? opts.guide : 'standard',
+      cues: ['house', 'house'], look: { table: 'mahogany', cloth: 'default' }, ballSet: 'classic', seat: 0
     };
+    var phys = [P0.statsToPhysics({ power: 5, aim: 5, spin: 5 }), P0.statsToPhysics({ power: 5, aim: 5, spin: 5 })];
+    // online play: the server decides, this table plays the same shot and then takes on the server's state
+    var net = { auth: null, queue: [], shotNo: 0, clockEnd: 0, openAt: 0, wait: false, aim: null, resolving: false, sentAt: 0, sentKey: '', last: null };
     var handlers = {};
     var balls = []; for (var bi = 0; bi <= 15; bi++) balls.push(newBall(bi));
     var cue = balls[0];
@@ -937,6 +345,8 @@
     var potsBy = [[], []], run = 0;   // balls each player has sunk (9-ball cards), current run of the shooter
     var pred = null, predKey = '';    // trajectory preview cache
     var cpu = null, autoplay = false, fastThink = false, destroyed = false;
+    var frameBox = null, frameKey = '';   // where the table sits inside a larger canvas (css px)
+    var paused = false, lookKey = 'mahogany/default';
     var dpr = 1, sc = 0.4, ox = 0, oy = 0, bw = 0, bh = 0, staticCv = null, geom = null, sprites = [], shadowCv = null;
     var reduced = false, mq = null, raf = 0, lastTs = 0, clock = 0;
     var stats = { show: false, fps: 60, ms: 0, max: 0, paints: 0, frames: 0 };
@@ -974,10 +384,12 @@
 
     /* ---------- state ---------- */
     function isCpu(i) { return (cfg.mode === 'cpu' && i === 1) || (autoplay && cfg.mode !== 'practice'); }
+    function remote() { return cfg.mode === 'remote'; }
+    function mine() { return !remote() || (turn === cfg.seat && !net.wait && Date.now() >= net.openAt); }
     function nine() { return cfg.game === '9ball'; }
     function groupLeft(g) { return g ? groupBalls(g).filter(function (n) { return balls[n].on; }) : []; }
     function onEight(i) { return !nine() && cfg.mode !== 'practice' && !isBreak && !!groups[i] && groupLeft(groups[i]).length === 0 && balls[8].on; }
-    function lowestOn(bs) { for (var i = 1; i <= 15; i++) if ((bs || balls)[i].on) return i; return 0; }
+    function lowestOn(bs) { return P0.lowestOn(bs || balls); }
     function clockOn() { return cfg.shotClock > 0 && cfg.mode !== 'practice' && phase !== 'gameOver'; }
     function snapshot() {
       var onT = [], i;
@@ -998,7 +410,7 @@
         mode: cfg.mode, difficulty: cfg.difficulty, phase: phase, turn: turn, isBreak: isBreak, tableOpen: tableOpen,
         players: pl, ballsOnTable: onT, pottedAll: potOrder.slice(), calledPocket: calledPocket, winner: winner,
         power: phase === 'pulling' || (phase === 'cpuThinking' && pullPower > 0) ? pullPower : sliderPower,
-        spin: { x: spin.x, y: spin.y }, cueStyle: cfg.cueStyle, sound: cfg.sound, shots: shotsTaken,
+        spin: { x: spin.x, y: spin.y }, cues: cfg.cues.slice(), sound: cfg.sound, seat: remote() ? cfg.seat : null, remote: remote(), shots: shotsTaken,
         game: cfg.game, lowest: lowestOn(), guide: cfg.guide, shotClock: cfg.shotClock, cueMove: cueMove, run: run
       };
     }
@@ -1014,67 +426,19 @@
       b.wx = save[0]; b.wy = save[1]; b.wz = save[2];
     }
     function rack() {
-      if (nine()) return rackNine();
-      var solids = [1, 2, 3, 4, 5, 6, 7], stripes = [9, 10, 11, 12, 13, 14, 15];
-      shuffle(solids); shuffle(stripes);
-      var order = new Array(15);
-      order[4] = 8;
-      var sFirst = Math.random() < 0.5;
-      order[10] = sFirst ? solids.pop() : stripes.pop();
-      order[14] = sFirst ? stripes.pop() : solids.pop();
-      var rest = shuffle(solids.concat(stripes));
-      for (var i = 0; i < 15; i++) if (order[i] === undefined) order[i] = rest.pop();
-      var gap = 0.12, k = 0;
-      for (var row = 0; row < 5; row++) {
-        for (var j = 0; j <= row; j++) {
-          var b = balls[order[k++]];
-          b.x = FOOT.x + row * (D + gap) * 0.8660254 + (Math.random() - 0.5) * 0.08;
-          b.y = FOOT.y + (j - row / 2) * (D + gap) + (Math.random() - 0.5) * 0.08;
-          resetBall(b); setOrientation(b, true);
-        }
-      }
-      cue.x = HEAD.x; cue.y = HEAD.y; resetBall(cue); setOrientation(cue, true);
-      potOrder = []; aim = 0; pointer.x = FOOT.x; pointer.y = FOOT.y;
-    }
-    // 9-ball: diamond of nine, 1 on the foot spot at the apex, 9 in the middle
-    function rackNine() {
-      var mid = shuffle([2, 3, 4, 5, 6, 7, 8]), rows = [1, 2, 3, 2, 1], gap = 0.12, k = 0;
-      var order = [1, mid.pop(), mid.pop(), mid.pop(), 9, mid.pop(), mid.pop(), mid.pop(), mid.pop()];
-      for (var row = 0; row < 5; row++) {
-        var cnt = rows[row];
-        for (var j = 0; j < cnt; j++) {
-          var b = balls[order[k++]];
-          b.x = FOOT.x + row * (D + gap) * 0.8660254 + (Math.random() - 0.5) * 0.08;
-          b.y = FOOT.y + (j - (cnt - 1) / 2) * (D + gap) + (Math.random() - 0.5) * 0.08;
-          resetBall(b); setOrientation(b, true);
-        }
-      }
-      for (var n = 10; n <= 15; n++) { resetBall(balls[n]); balls[n].on = false; balls[n].x = -999; balls[n].y = -999; }
-      cue.x = HEAD.x; cue.y = HEAD.y; resetBall(cue); setOrientation(cue, true);
+      if (nine()) P0.rack9(balls, Math.random); else P0.rack8(balls, Math.random);
+      for (var i = 0; i < 16; i++) if (balls[i].on) setOrientation(balls[i], true);
       potOrder = []; aim = 0; pointer.x = FOOT.x; pointer.y = FOOT.y;
     }
     function resetBall(b) { b.on = true; b.vx = b.vy = b.wx = b.wy = b.wz = 0; b.moving = false; b.sink = null; }
-    function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-    function spotFree(x, y, skip) {
-      for (var i = 0; i < 16; i++) { var b = balls[i]; if (!b.on || b === skip) continue; if (hyp(b.x - x, b.y - y) < D + 0.5) return false; }
-      return x >= R && x <= W - R && y >= R && y <= H - R;
-    }
+    function spotFree(x, y, skip) { return P0.spotFree(balls, x, y, skip); }
     function respotEight(num) {
-      var n = num || 8, b = balls[n];
+      var n = num || 8;
       if (potOrder.indexOf(n) >= 0) potOrder.splice(potOrder.indexOf(n), 1);
       [0, 1].forEach(function (k) { var i = potsBy[k].indexOf(n); if (i >= 0) potsBy[k].splice(i, 1); });
-      var x = FOOT.x;
-      while (x < W - R && !spotFree(x, FOOT.y, b)) x += 2;
-      if (!spotFree(x, FOOT.y, b)) { x = FOOT.x; while (x > R && !spotFree(x, FOOT.y, b)) x -= 2; }
-      b.x = x; b.y = FOOT.y; resetBall(b);
+      P0.respot(balls, n);
     }
-    function freeSpotNear(x, y) {
-      if (spotFree(x, y, cue)) return { x: x, y: y };
-      for (var r = 10; r < 1200; r += 10) for (var a = 0; a < TAU; a += 0.3) {
-        var px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (spotFree(px, py, cue)) return { x: px, y: py };
-      }
-      return { x: x, y: y };
-    }
+    function freeSpotNear(x, y) { return P0.freeSpotNear(balls, x, y, cue); }
     function respotCue() { var p = freeSpotNear(HEAD.x, HEAD.y); cue.x = p.x; cue.y = p.y; resetBall(cue); }
 
     /* ---------- game flow ---------- */
@@ -1088,7 +452,8 @@
       if (o.mode) cfg.mode = o.mode;
       if (o.difficulty) cfg.difficulty = o.difficulty;
       if (o.players) cfg.players = normPlayers(o.players);
-      if (o.cueStyle && CUE_STYLES[o.cueStyle]) cfg.cueStyle = o.cueStyle;
+      dress(o);
+      cfg.seat = o.seat === 1 ? 1 : 0;
       if (typeof o.sound === 'boolean') cfg.sound = o.sound;
       if (o.game) cfg.game = o.game === '9ball' ? '9ball' : '8ball';
       if (o.shotClock !== undefined) cfg.shotClock = clockVal(o.shotClock, cfg.shotClock);
@@ -1099,19 +464,29 @@
       potsBy = [[], []]; run = 0;
       turn = o.breaker === 1 && cfg.mode !== 'practice' ? 1 : 0;
       var what = nine() ? '9-ball' : '8-ball';
-      if (cfg.mode === 'practice') msg('Practice ' + what + ' racked. Drag the cue ball anywhere behind the line, then break.', 'turn');
-      else if (isCpu(turn)) msg(N(turn) + ' to break (' + what + ').', 'turn');
-      else msg(N(turn) + ' to break (' + what + '). Drag the cue ball behind the line to set up, then pot a ball or drive 4 to a cushion.', 'turn');
+      net.queue = []; net.auth = null; net.wait = false; net.aim = null; net.openAt = 0;
+      if (o.silent) return;
+      if (cfg.mode === 'practice') msg('Practice ' + what + ' racked. Take your time.', 'turn');
+      else if (isCpu(turn) || !mine()) msg(N(turn) + ' to break (' + what + ').', 'turn');
+      else msg(N(turn) + ' to break (' + what + ').', 'turn');
       startTurn(turn, false);
+    }
+    /* cues, stats and looks */
+    function dress(o) {
+      if (o.cues) cfg.cues = [o.cues[0] || 'house', o.cues[1] || 'house'];
+      if (o.stats) phys = [0, 1].map(function (i) { return P0.statsToPhysics(o.stats[i] || { power: 5, aim: 5, spin: 5 }); });
+      if (o.balls && o.balls !== cfg.ballSet) { cfg.ballSet = o.balls; sprites = []; }
+      if (o.look) { var k = o.look.table + '/' + o.look.cloth; cfg.look = { table: o.look.table || 'mahogany', cloth: o.look.cloth || 'default' }; if (k !== lookKey) { lookKey = k; if (staticCv) { staticCv = null; resize(); } } }
     }
     function later(sec, fn) { timers.push({ t: sec, fn: fn }); }
 
     /* ---------- shot clock ---------- */
     function clockRunning() {
-      return clockOn() && !clockPaused && !isCpu(turn) && !anim.strike &&
+      return clockOn() && !remote() && !clockPaused && !isCpu(turn) && !anim.strike &&
         (phase === 'aiming' || phase === 'pulling' || phase === 'ballInHand' || phase === 'callPocket');
     }
     function updateClock(dt) {
+      if (remote()) return remoteClock();
       if (!clockRunning()) return;
       clockLeft = Math.max(0, clockLeft - dt);
       var tenth = Math.ceil(clockLeft * 10);
@@ -1139,6 +514,7 @@
     }
 
     function startTurn(pl, ballInHand) {
+      if (net.resolving) return;            // online: the server's state follows in a moment
       if (pl !== turn || ballInHand) run = 0;
       turn = pl; calledPocket = null; hoverPocket = -1; pullPower = 0; pull = null; pred = null; predKey = '';
       cueMove = isBreak ? 'kitchen' : (ballInHand ? 'anywhere' : null);
@@ -1150,6 +526,7 @@
         bih.x = clamp(start.x, R, W - R); bih.y = clamp(start.y, R, H - R); bih.drag = false;
       }
       if (isCpu(pl)) { startCpu(!!ballInHand); return; }
+      if (remote() && pl !== cfg.seat) { phase = 'watching'; net.aim = { a: aim, p: 0, x: bih.x, y: bih.y, sa: aim, sp: 0 }; emitState(); return; }
       if (ballInHand) phase = 'ballInHand';
       else if (onEight(pl)) phase = 'callPocket';
       else phase = 'aiming';
@@ -1172,7 +549,7 @@
     }
     function tryPlace(x, y) {
       if (phase !== 'ballInHand' || !validPlacement(x, y)) return false;
-      cue.x = x; cue.y = y; resetBall(cue);
+      cue.x = q4(x); cue.y = q4(y); resetBall(cue);
       if (cfg.sound) SFX.place();
       phase = onEight(turn) && calledPocket === null ? 'callPocket' : 'aiming';
       var dx = pointer.x - cue.x, dy = pointer.y - cue.y; if (hyp(dx, dy) > R) aim = Math.atan2(dy, dx);
@@ -1181,7 +558,7 @@
     }
     function doCallPocket(k, silent) {
       k = Number(k);
-      if (!(k >= 0 && k <= 5) || isCpu(turn) || !onEight(turn)) return false;
+      if (!(k >= 0 && k <= 5) || isCpu(turn) || !mine() || !onEight(turn)) return false;
       if (phase !== 'callPocket' && phase !== 'aiming') return false;
       calledPocket = k;
       if (cfg.sound) SFX.call();
@@ -1199,6 +576,11 @@
     function strike(power, angle, sp, byCpu) {
       if (!cue.on) return false;
       power = clamp(power, 0, 1);
+      if (remote() && turn === cfg.seat) {
+        if (net.wait) return false;
+        net.last = { t: 'shoot', n: net.shotNo, angle: angle, power: power, spin: { x: sp.x, y: sp.y }, cue: cueMove ? { x: cue.x, y: cue.y } : undefined, pocket: calledPocket === null ? undefined : calledPocket };
+        net.auth = null; emit('remoteShoot', net.last);
+      }
       phase = 'moving'; cueMove = null; pred = null; predKey = '';
       var back = byCpu ? pullPower * 240 : (pull ? pullPower * 240 : 90 + power * 120);
       anim.strike = { t: 0, dur: 0.055 + 0.06 * (1 - power), from: back, power: power, angle: angle, spin: { x: sp.x, y: sp.y } };
@@ -1207,16 +589,17 @@
       return true;
     }
     function contact(s) {
-      var speed = powerToSpeed(s.power);
+      var ph = phys[turn], speed = powerToSpeed(s.power, ph.power);
       shot = newRecord(turn);
       shot.ctx = shotContext(turn);
       shot.sink = makeRecorder(shot, mainSink);
       shot.start = balls.map(function (b) { return { x: b.x, y: b.y }; }); shot.potN = 0;
-      applyStrike(cue, s.angle, speed, s.spin);
+      applyStrike(cue, s.angle, speed, s.spin, ph.spin);
+      if (s.v) { cue.vx = s.v[0]; cue.vy = s.v[1]; cue.wx = s.v[2]; cue.wy = s.v[3]; cue.wz = s.v[4]; }
       shotTime = 0; acc = 0;
       if (cfg.sound) SFX.cue(s.power);
       if (shot.ctx.isBreak && s.power > 0.7 && !reduced) anim.shake = { t: 0, dur: 0.38, amp: 7 * s.power };
-      anim.follow = { t: 0, angle: s.angle, x: cue.x, y: cue.y };
+      anim.follow = { t: 0, angle: s.angle, x: cue.x, y: cue.y, who: turn };
       emit('shot', { by: turn, power: s.power });
       pullPower = 0;
     }
@@ -1263,6 +646,11 @@
 
     function resolveShot() {
       var rec = shot; shot = null; shotsTaken++;
+      if (remote()) { phase = 'waiting'; net.resolving = true; try { announce(rec); } finally { net.resolving = false; } net.wait = true; if (net.auth) takeAuth(net.auth); return; }
+      announce(rec);
+    }
+    // work out what the shot meant, tell the players and move the game on
+    function announce(rec) {
       var p = rec.by, o = 1 - p;
       if (cfg.mode === 'practice') return resolvePractice(rec);
       if (nine()) return resolveNine(rec);
@@ -1276,6 +664,7 @@
           txt = 'Illegal break: no ball potted and only ' + k + (k === 1 ? ' ball' : ' balls') + ' reached a cushion. ' + N(o) + ' ' + V(o, 're-rack', 're-racks') + ' and ' + V(o, 'break', 'breaks') + '.';
           emit('foul', { reason: 'Illegal break', code: 'illegal-break', by: p });
           msg(txt, 'foul'); if (cfg.sound) SFX.foul();
+          if (net.resolving) return;
           phase = 'moving'; emitState();
           later(1.2, function () { rack(); isBreak = true; tableOpen = true; groups = [null, null]; startTurn(o, false); });
           return;
@@ -1405,7 +794,7 @@
     }
     function finish(w, code, text) {
       phase = 'gameOver'; winner = w; cpu = null;
-      var kind = cfg.mode === 'cpu' && !autoplay ? (w === 0 ? 'win' : 'lose') : 'win';
+      var kind = remote() ? (w === cfg.seat ? 'win' : 'lose') : cfg.mode === 'cpu' && !autoplay ? (w === 0 ? 'win' : 'lose') : 'win';
       msg(text, kind);
       emit('gameOver', { winner: w, reason: text, code: code });
       if (cfg.sound) { if (kind === 'win') SFX.win(); else SFX.lose(); }
@@ -1413,199 +802,104 @@
       emitState();
     }
 
+    /* ---------- online play ---------- */
+    // take on the server's picture of the rack
+    function loadState(v, spinBalls) {
+      v.balls.forEach(function (d) {
+        var b = balls[d[0]], was = b.on; b.x = d[1]; b.y = d[2];
+        if (d[3]) { resetBall(b); if (spinBalls || !was) setOrientation(b, true); }
+        else { b.on = false; b.moving = false; b.vx = b.vy = b.wx = b.wy = b.wz = 0; if (spinBalls) b.sink = null; }
+      });
+      isBreak = v.isBreak; tableOpen = v.tableOpen; groups = v.groups.slice(); potOrder = v.potOrder.slice(); potsBy = [v.potsBy[0].slice(), v.potsBy[1].slice()];
+      net.shotNo = v.shotNo;
+    }
+    function startRemote(m) {
+      var now0 = Date.now();
+      newGame({ mode: 'remote', seat: m.seat, game: m.game, players: m.names, breaker: m.state.turn, cues: m.cues, stats: m.stats, look: m.look, balls: m.ballSet, shotClock: m.clock, silent: true });
+      loadState(m.state, true);
+      net.openAt = now0 + (m.wait || 0) * 1000; net.clockEnd = net.openAt + m.left * 1000;
+      if (m.state.winner !== null) { finish(m.state.winner, m.state.endCode, endText(m.state)); return; }
+      startTurn(m.state.turn, m.state.cueMove === 'anywhere'); run = m.state.run;
+      if (m.resumed) msg('Back at the table. ' + N(turn) + ' ' + V(turn, 'are', 'is') + ' up.', 'turn');
+      else msg(N(turn) + ' to break (' + (nine() ? '9-ball' : '8-ball') + ').', 'turn');
+      later((m.wait || 0) + 0.02, emitState);
+    }
+    function endText(v) {
+      var w = v.winner, l = 1 - w, why = { resign: N(l) + ' conceded. ', left: N(l) + ' left the table. ', away: N(l) + ' ran out of time three turns in a row. ' }[v.endCode] || '';
+      return why + N(w) + ' ' + V(w, 'win', 'wins') + '!';
+    }
+    function fromServer(m) {
+      if (!remote()) return;
+      if (m.t === 'aim') { var A = net.aim; if (!A || phase !== 'watching') return; if (m.a !== undefined) A.a = m.a; A.p = m.p || 0; if (m.x !== undefined && m.y !== undefined) { A.x = clamp(m.x, R, W - R); A.y = clamp(m.y, R, H - R); } return; }
+      if (m.t === 'reject') {
+        shot = null; anim.strike = null; anim.follow = null; net.auth = null; net.wait = false; net.queue = []; loadState(m.state);
+        startTurn(m.state.turn, m.state.cueMove === 'anywhere');
+        msg({ 'bad-cue-spot': 'The cue ball cannot go there. Place it again.', 'call-pocket': 'Call a pocket for the 8-ball first.' }[m.error] || 'That shot did not reach the table in time. Shoot again.', 'info');
+        return;
+      }
+      m.at = Date.now(); m.clockEnd = m.at + (m.t === 'shot' ? m.seconds * 1000 + 900 + (m.outcome.rerack ? 1200 : 0) : 600) + m.clock * 1000;
+      if (m.t === 'shot' && m.by === cfg.seat && (shot || anim.strike || net.wait) && !net.queue.length) { net.auth = m; if (net.wait && !shot && !anim.strike) takeAuth(m); return; }
+      if (m.t === 'skip' && m.next.winner !== null) { shot = null; anim.strike = null; pull = null; net.queue = []; return takeAuth(m); }
+      net.queue.push(m); pump();
+    }
+    function pump() {
+      if (!net.queue.length || shot || anim.strike || (net.auth && phase === 'moving')) return;
+      var m = net.queue.shift();
+      if (m.t === 'skip') {
+        pull = null; pullPower = 0;
+        emit('foul', { reason: 'Shot clock ran out', code: 'timeout', by: m.by }); if (cfg.sound) SFX.foul();
+        msg('Time! ' + N(m.by) + ' ran out the shot clock. ' + N(1 - m.by) + ' ' + (m.next.isBreak ? V(1 - m.by, 'break', 'breaks') : V(1 - m.by, 'have', 'has') + ' ball in hand') + '.', 'foul');
+        return takeAuth(m);
+      }
+      // came back from another tab: skip straight to where the table is now
+      if (net.queue.length || m.at + m.seconds * 1000 + 1500 < Date.now()) return takeAuth(m);
+      loadStart(m);
+    }
+    function loadStart(m) {
+      m.start.forEach(function (d) { var b = balls[d[0]]; if (d[3]) { b.x = d[1]; b.y = d[2]; resetBall(b); } });
+      turn = m.by; calledPocket = m.shot.pocket; cueMove = null; net.auth = m; aim = m.shot.angle; phase = 'moving';
+      if (calledPocket !== null) msg(N(turn) + ' called the ' + POCKET_NAMES[calledPocket] + ' pocket.', 'info');
+      var pw = m.shot.power;
+      anim.strike = { t: 0, dur: 0.055 + 0.06 * (1 - pw), from: Math.max(net.aim ? net.aim.sp : 0, pw * 0.8) * 240, power: pw, angle: m.shot.angle, spin: m.shot.spin, v: m.strike };
+      emitState();
+    }
+    function takeAuth(m) {
+      var v = m.next;
+      // both sides run the same physics, so this should be zero; kept as a health check
+      if (m.t === 'shot' && phase === 'waiting' || phase === 'gameOver') v.balls.forEach(function (d) { var b = balls[d[0]]; if (d[3] && b.on && !(m.outcome && (m.outcome.rerack || m.scratch)) && d[0]) net.drift = Math.max(net.drift || 0, hyp(b.x - d[1], b.y - d[2])); });
+      net.auth = null; net.wait = false; net.openAt = 0; loadState(v, !!(m.outcome && m.outcome.rerack));
+      cfg.shotClock = m.clock || cfg.shotClock; net.clockEnd = m.clockEnd;
+      if (v.winner !== null) { if (phase !== 'gameOver') finish(v.winner, v.endCode, endText(v)); winner = v.winner; return; }
+      startTurn(v.turn, v.cueMove === 'anywhere'); run = v.run;
+      pump();
+    }
+    function remoteClock() {
+      if (phase === 'moving' || phase === 'gameOver' || anim.strike || shot) return;
+      clockLeft = clamp((net.clockEnd - Date.now()) / 1000, 0, cfg.shotClock);
+      var tenth = Math.ceil(clockLeft * 10);
+      if (tenth !== clockTick) {
+        if (cfg.sound && turn === cfg.seat && clockLeft > 0 && clockLeft <= 5 && Math.ceil(clockLeft) !== Math.ceil(clockTick / 10)) SFX.tick(clockLeft);
+        clockTick = tenth; emit('clock', { left: clockLeft, total: cfg.shotClock, turn: turn });
+      }
+      if (clockLeft <= 0 && turn === cfg.seat && !net.wait) { pull = null; pullPower = 0; bih.drag = false; net.wait = true; phase = 'waiting'; emitState(); }
+    }
+    function remoteTick(dt) {
+      var A = net.aim, t = Date.now();
+      if (phase === 'watching' && A) {
+        var k = Math.min(1, dt * 14); A.sa += angDiff(A.sa, A.a) * k; A.sp += (A.p - A.sp) * k;
+        if (cueMove) { var bx = cue.on ? cue : bih; bx.x += (A.x - bx.x) * k; bx.y += (A.y - bx.y) * k; }
+      } else if (mine() && (phase === 'aiming' || phase === 'pulling' || phase === 'ballInHand' || phase === 'callPocket') && t - net.sentAt > 70) {
+        var c = cue.on ? cue : bih, key = aim.toFixed(4) + '|' + pullPower.toFixed(2) + '|' + c.x.toFixed(0) + ',' + c.y.toFixed(0);
+        if (key !== net.sentKey) { net.sentKey = key; net.sentAt = t; emit('aimSync', { a: q4(aim), p: Math.round(pullPower * 100) / 100, x: Math.round(c.x), y: Math.round(c.y) }); }
+      }
+    }
+
     /* ---------- AI ---------- */
-    function cloneBalls(src) {
-      return src.map(function (b) { return { n: b.n, x: b.x, y: b.y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, on: b.on, moving: false, sink: null }; });
-    }
-    function simulate(base, angle, speed, sp) {
-      var bs = cloneBalls(base), rec = newRecord(turn), sink = makeRecorder(rec, null);
-      applyStrike(bs[0], angle, speed, sp);
-      for (var s = 0; s < 480 * 16; s++) if (!stepWorld(bs, H_STEP, sink, false)) break;
-      return { rec: rec, balls: bs };
-    }
-    function targetsFor(bs, pl, tOpen, grp) {
-      var out = [], i;
-      if (nine()) { var lo = lowestOn(bs); return lo ? [lo] : []; }
-      if (tOpen || !grp) { for (i = 1; i <= 15; i++) if (i !== 8 && bs[i].on) out.push(i); }
-      else { groupBalls(grp).forEach(function (n) { if (bs[n].on) out.push(n); }); }
-      if (!out.length && bs[8].on) out.push(8);
-      return out;
-    }
-    function findShots(bs, targets, cpos) {
-      var res = [], C = cpos || bs[0];
-      targets.forEach(function (n) {
-        var O = bs[n]; if (!O.on) return;
-        POCKETS.forEach(function (p) {
-          var best = null;
-          p.aims.forEach(function (T) {
-            var ux = T.x - O.x, uy = T.y - O.y, d2 = hyp(ux, uy); if (d2 < 1) return;
-            ux /= d2; uy /= d2;
-            var pc = ux * p.dir.x + uy * p.dir.y; if (pc < p.minCos) return;
-            var Gx = O.x - ux * D, Gy = O.y - uy * D;
-            if (Gx < R - 1 || Gx > W - R + 1 || Gy < R - 1 || Gy > H - R + 1) return;
-            var cx = Gx - C.x, cy = Gy - C.y, d1 = hyp(cx, cy); if (d1 < 1) return;
-            var cos = (cx * ux + cy * uy) / d1; if (cos < 0.17) return;
-            if (!ballsClear(bs, O.x, O.y, T.x, T.y, 0, n, D + 1)) return;
-            if (!capsClear(O.x, O.y, T.x, T.y, 0.5)) return;
-            if (!ballsClear(bs, C.x, C.y, Gx, Gy, 0, n, D + 1)) return;
-            if (!capsClear(C.x, C.y, Gx, Gy, 1)) return;
-            var vO = vNeeded(d2 + 40, 450), vC = vO / (cos * 0.97), v0 = vNeeded(d1, vC) * 1.06;
-            if (v0 > MAX_SPEED * 0.97) return;
-            var score = Math.pow(cos, 1.6) / (1 + d1 / 2600) / (1 + d2 / 1700) * (0.55 + 0.45 * pc) * (T === p.aims[0] ? 1 : 0.93);
-            if (!best || score > best.score) best = { n: n, pocket: p.id, angle: Math.atan2(cy, cx), speed: Math.max(v0, 500), score: score, cos: cos };
-          });
-          if (best) res.push(best);
-        });
-      });
-      res.sort(function (a, b) { return b.score - a.score; });
-      return res;
-    }
-    function bestScore(bs, targets) { var s = findShots(bs, targets); return s.length ? s[0].score : 0; }
-    function simOutcome(rec, cx) { return judge(rec, cx); }
-
-    function* aiPlan(ballInHand) {
-      var me = turn, P = AI_PARAMS[cfg.difficulty] || AI_PARAMS.medium, diff = cfg.difficulty;
-      var base = cloneBalls(balls);
-      var cx = shotContext(me);
-      var plan = { place: null, angle: aim, power: 0.5, spin: { x: 0, y: 0 }, pocket: null, kind: 'pot' };
-      if (ballInHand) {
-        base[0].on = false;
-        var targets0 = targetsFor(base, me, tableOpen, groups[me]);
-        var spots = [];
-        var geo = findShotsNoCue(base, targets0);
-        yield 0;
-        geo.slice(0, 14).forEach(function (g) {
-          [200, 340, 520, 760].forEach(function (dist) {
-            [0, 0.2, -0.2, 0.42, -0.42].forEach(function (off) {
-              var a = g.ang + off, x = g.Gx - Math.cos(a) * dist, y = g.Gy - Math.sin(a) * dist;
-              if (x < R + 2 || x > W - R - 2 || y < R + 2 || y > H - R - 2) return;
-              var ok = true;
-              for (var i = 1; i < 16; i++) { var b = base[i]; if (b.on && hyp(b.x - x, b.y - y) < D + 2) { ok = false; break; } }
-              if (!ok || !ballsClear(base, x, y, g.Gx, g.Gy, 0, g.n, D + 1)) return;
-              var sc2 = g.score * Math.pow(Math.cos(off), 2) / (1 + dist / 2600) * (dist < 260 ? 0.85 : 1);
-              spots.push({ x: x, y: y, score: sc2 });
-            });
-          });
-        });
-        spots.sort(function (a, b) { return b.score - a.score; });
-        var pick = spots[0];
-        if (diff === 'easy' && spots.length > 3) pick = spots[Math.floor(Math.random() * Math.min(8, spots.length))];
-        if (!pick) { var fp = freeSpotNear(HEAD.x, HEAD.y); pick = { x: fp.x, y: fp.y }; }
-        plan.place = { x: pick.x, y: pick.y };
-        base[0].on = true; base[0].x = pick.x; base[0].y = pick.y;
-        yield 0;
-      }
-      if (cx.isBreak) {
-        var apex = null, bx = Infinity;
-        for (var i = 1; i < 16; i++) if (base[i].on && base[i].x < bx) { bx = base[i].x; apex = base[i]; }
-        var ay = apex ? apex.y + (Math.random() - 0.5) * R * 0.25 : FOOT.y;
-        plan.angle = Math.atan2(ay - base[0].y, (apex ? apex.x : FOOT.x) - base[0].x);
-        plan.power = P.breakPow; plan.kind = 'break';
-        cpu.hint = plan.angle;
-        return plan;
-      }
-      var targets = targetsFor(base, me, tableOpen, groups[me]);
-      var shots = findShots(base, targets);
-      yield 0;
-      var chosen = null;
-      if (diff === 'easy') {
-        if (shots.length) chosen = shots[Math.floor(Math.random() * Math.min(P.top, shots.length))];
-      } else {
-        var bestS = -Infinity;
-        for (var si = 0; si < Math.min(P.sims, shots.length); si++) {
-          var sh = shots[si]; cpu.hint = sh.angle;
-          var spins = diff === 'hard' && si < 5 ? [{ x: 0, y: 0 }, { x: 0, y: -0.45 }, { x: 0, y: 0.4 }] : [{ x: 0, y: 0 }];
-          var mults = diff === 'hard' ? [1, 1.35] : [1.12];
-          for (var a = 0; a < spins.length; a++) for (var b2 = 0; b2 < mults.length; b2++) {
-            var spd = Math.min(MAX_SPEED, sh.speed * mults[b2]);
-            var ccx = shotContext(me); ccx.calledPocket = sh.pocket;
-            var r = simulate(base, sh.angle, spd, spins[a]);
-            yield 1;
-            var oc = simOutcome(r.rec, ccx);
-            var good = oc.eight === 'win' || (!oc.eight && !oc.foul && oc.cont);
-            if (!good) continue;
-            var s2 = sh.score + 1;
-            if (oc.eight === 'win') s2 += 5;
-            else if (diff === 'hard') {
-              var g2 = oc.assign || groups[me];
-              s2 += 0.8 * bestScore(r.balls, targetsFor(r.balls, me, !g2, g2));
-              var robust = 0;
-              for (var rj = -1; rj <= 1; rj += 2) {
-                var rr = simulate(base, sh.angle + rj * 0.22 * DEG, spd, spins[a]); yield 1;
-                var oc2 = simOutcome(rr.rec, ccx);
-                if (oc2.eight === 'win' || (!oc2.eight && !oc2.foul && oc2.cont)) robust++;
-              }
-              s2 += robust * 0.25;
-            }
-            if (s2 > bestS) { bestS = s2; chosen = { n: sh.n, pocket: sh.pocket, angle: sh.angle, speed: spd, spin: spins[a] }; cpu.hint = sh.angle; }
-          }
-        }
-        if (!chosen && diff === 'hard') chosen = yield* safety(base, me, targets);
-        if (!chosen && shots.length) chosen = shots[0];
-      }
-      if (!chosen) chosen = fallback(base, targets);
-      plan.angle = chosen.angle + gauss() * P.aim;
-      plan.power = clamp(speedToPower(chosen.speed) * (1 + gauss() * P.pow), 0.05, 1);
-      plan.spin = chosen.spin || { x: 0, y: 0 };
-      plan.pocket = chosen.pocket !== undefined ? chosen.pocket : null;
-      plan.kind = chosen.safety ? 'safety' : 'pot';
-      return plan;
-    }
-    function findShotsNoCue(bs, targets) {
-      var res = [];
-      targets.forEach(function (n) {
-        var O = bs[n]; if (!O.on) return;
-        POCKETS.forEach(function (p) {
-          var T = p.aims[0], ux = T.x - O.x, uy = T.y - O.y, d2 = hyp(ux, uy); if (d2 < 1) return;
-          ux /= d2; uy /= d2;
-          var pc = ux * p.dir.x + uy * p.dir.y; if (pc < p.minCos) return;
-          if (!ballsClear(bs, O.x, O.y, T.x, T.y, 0, n, D + 1) || !capsClear(O.x, O.y, T.x, T.y, 0.5)) return;
-          var Gx = O.x - ux * D, Gy = O.y - uy * D;
-          if (Gx < R || Gx > W - R || Gy < R || Gy > H - R) return;
-          res.push({ n: n, pocket: p.id, Gx: Gx, Gy: Gy, ang: Math.atan2(uy, ux), score: (0.55 + 0.45 * pc) / (1 + d2 / 1700) });
-        });
-      });
-      res.sort(function (a, b) { return b.score - a.score; });
-      return res;
-    }
-    function* safety(base, me, targets) {
-      var opp = 1 - me, best = null, bestS = -Infinity, C = base[0];
-      for (var ti = 0; ti < targets.length; ti++) {
-        var O = base[targets[ti]];
-        var d = hyp(O.x - C.x, O.y - C.y);
-        if (!ballsClear(base, C.x, C.y, O.x, O.y, 0, O.n, D - 2)) continue;
-        var ang0 = Math.atan2(O.y - C.y, O.x - C.x);
-        var offs = [-0.6, 0, 0.6];
-        var pows = [0.16, 0.24, 0.34];
-        for (var oi = 0; oi < offs.length; oi++) for (var pi = 0; pi < pows.length; pi++) {
-          var ang = ang0 + Math.asin(clamp(offs[oi] * D / Math.max(d, D), -0.9, 0.9));
-          cpu.hint = ang;
-          var r = simulate(base, ang, powerToSpeed(pows[pi]) + d * 0.6, { x: 0, y: 0 });
-          yield 1;
-          var cx = shotContext(me), oc = simOutcome(r.rec, cx);
-          if (oc.foul || oc.eight) continue;
-          var og = groups[opp];
-          var s = -bestScore(r.balls, targetsFor(r.balls, opp, !og, og)) + (oc.cont ? 1 : 0);
-          if (s > bestS) { bestS = s; best = { angle: ang, speed: powerToSpeed(pows[pi]) + d * 0.6, safety: true, spin: { x: 0, y: 0 } }; }
-        }
-      }
-      return best;
-    }
-    function fallback(base, targets) {
-      var C = base[0], best = null, bd = Infinity;
-      targets.forEach(function (n) {
-        var O = base[n], d = hyp(O.x - C.x, O.y - C.y), clear = ballsClear(base, C.x, C.y, O.x, O.y, 0, n, D - 2);
-        var s = d + (clear ? 0 : 5000);
-        if (s < bd) { bd = s; best = { angle: Math.atan2(O.y - C.y, O.x - C.x), speed: Math.min(MAX_SPEED * 0.6, vNeeded(d + 900, 0)), spin: { x: 0, y: 0 } }; }
-      });
-      return best || { angle: Math.random() * TAU, speed: 3000, spin: { x: 0, y: 0 } };
-    }
-
     function startCpu(ballInHand) {
       phase = 'cpuThinking';
       var think = fastThink ? 0.05 : 0.8 + Math.random() * 0.7;
       cpu = { t: 0, think: think, gen: null, plan: null, bih: ballInHand, placed: !ballInHand, pt: 0, stage: 'plan', disp: aim, hint: null, wob: Math.random() * 6, from: { x: bih.x, y: bih.y } };
-      cpu.gen = aiPlan(ballInHand);
+      cpu.gen = AI.plan({ game: cfg.game, balls: balls, turn: turn, groups: groups, tableOpen: tableOpen, isBreak: isBreak, difficulty: cfg.difficulty, ballInHand: ballInHand, aim: aim, mul: phys[turn].power, onHint: function (a) { if (cpu) cpu.hint = a; } });
       emitState();
     }
     function updateCpu(dt) {
@@ -1692,12 +986,13 @@
           stepWorld(balls, H_STEP, shot.sink, true); acc -= H_STEP; steps++;
         }
         if (steps >= 240) acc = 0;
-        shotTime += dt;
-        if (shotTime > 30) { for (i = 0; i < 16; i++) { balls[i].vx = balls[i].vy = balls[i].wx = balls[i].wy = balls[i].wz = 0; balls[i].moving = false; } }
+        shotTime += steps * H_STEP;
+        if (shotTime >= 30) { for (i = 0; i < 16; i++) { balls[i].vx = balls[i].vy = balls[i].wx = balls[i].wy = balls[i].wz = 0; balls[i].moving = false; } }
       }
       for (i = 0; i < 16; i++) { var b = balls[i]; if (b.sink && b.sink.t < 1) b.sink.t = Math.min(1, b.sink.t + dt / 0.3); }
       if (shot && !anyMoving() && !anySinking() && !anim.strike) resolveShot();
       updateCpu(dt);
+      if (remote()) remoteTick(dt);
       updateClock(dt);
       if (anim.texts.length) anim.texts = anim.texts.filter(function (tx) { tx.t += dt; return tx.t < tx.life; });
       for (i = 0; i < 6; i++) if (anim.glow[i] > 0) anim.glow[i] = Math.max(0, anim.glow[i] - dt / 0.7);
@@ -1713,6 +1008,7 @@
     function frame(ts) {
       if (destroyed) return;
       raf = global.requestAnimationFrame(frame);
+      if (paused) { lastTs = 0; return; }
       var dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
       lastTs = ts;
       var t0 = now();
@@ -1736,25 +1032,30 @@
     }
 
     /* ---------- rendering ---------- */
+    // portrait phones: the canvas element is turned a quarter anticlockwise, so the head of the table is at the bottom
+    function turned() { return !!(frameBox && frameBox.turn); }
+    // keep writing upright on a turned table: run draw() with (x, y) as the origin
+    function upright(x, y, draw) { ctx.save(); ctx.translate(x, y); if (turned()) ctx.rotate(PI / 2); draw(); ctx.restore(); }
     function resize() {
       if (destroyed) return;
-      var rect = canvas.getBoundingClientRect();
+      var rect = turned() ? { width: canvas.clientWidth, height: canvas.clientHeight } : canvas.getBoundingClientRect();
       var cw = Math.max(60, rect.width || canvas.clientWidth || 600), ch = Math.max(40, rect.height || canvas.clientHeight || cw / ASPECT);
       dpr = Math.min(global.devicePixelRatio || 1, 2);
       // cap the backing store (~4.2 MP) so huge fullscreen/4K canvases stay cheap to composite at 120 Hz
       var MAXPX = 4.2e6; if (cw * ch * dpr * dpr > MAXPX) dpr = Math.max(1, Math.sqrt(MAXPX / (cw * ch)));
       var w2 = Math.round(cw * dpr), h2 = Math.round(ch * dpr);
       if (canvas.width !== w2 || canvas.height !== h2) { canvas.width = w2; canvas.height = h2; }
-      if (w2 === bw && h2 === bh && staticCv) return;
-      bw = w2; bh = h2;
-      sc = Math.min(bw / OW, bh / OH);
-      ox = (bw - OW * sc) / 2 + RAIL * sc; oy = (bh - OH * sc) / 2 + RAIL * sc;
+      var fk = frameBox ? [frameBox.x, frameBox.y, frameBox.w].join() : '';
+      if (w2 === bw && h2 === bh && staticCv && fk === frameKey) return;
+      bw = w2; bh = h2; frameKey = fk;
+      if (frameBox) { sc = frameBox.w * dpr / OW; ox = frameBox.x * dpr + RAIL * sc; oy = frameBox.y * dpr + RAIL * sc; }
+      else { sc = Math.min(bw / OW, bh / OH); ox = (bw - OW * sc) / 2 + RAIL * sc; oy = (bh - OH * sc) / 2 + RAIL * sc; }
       staticCv = mkCanvas(bw, bh);
       var sctx = staticCv.getContext('2d');
       sctx.setTransform(sc, 0, 0, sc, ox, oy);
-      drawTable(sctx, sc);
+      drawTable(sctx, sc, cfg.look);
       geom = buildBallGeom(R * sc);
-      sprites = [];
+      sprites = []; cueSpr = {};
       var sr = Math.ceil(R * sc * 1.9), ss = sr * 2;
       shadowCv = mkCanvas(ss, ss);
       var shx = shadowCv.getContext('2d'), sg = shx.createRadialGradient(sr, sr, 0, sr, sr, sr);
@@ -1763,7 +1064,7 @@
       render();
     }
     function texFor(n) {
-      var lv = TEX[n], need = geom.S * 2.2;
+      var lv = textureFor(cfg.ballSet, n), need = geom.S * 2.2;
       for (var i = lv.length - 1; i >= 0; i--) if (lv[i].w >= need) return lv[i];
       return lv[0];
     }
@@ -1822,7 +1123,7 @@
         drawSinking();
         drawCueMoveFx();
         drawShadows();
-        if (showGuides()) drawGuides();
+        if (showGuides()) drawGuides(); else if (phase === 'watching') drawWatchLine();
         var cueInfo = cueDrawInfo();
         if (cueInfo) drawCue(cueInfo, true);
         drawBalls();
@@ -1835,7 +1136,7 @@
       } finally { ox -= shx; oy -= shy; }
     }
     function showGuides() {
-      return cue.on && !isCpu(turn) && (phase === 'aiming' || phase === 'pulling') && !anim.strike;
+      return cue.on && !isCpu(turn) && mine() && (phase === 'aiming' || phase === 'pulling') && !anim.strike;
     }
     function drawPocketFx() {
       for (var i = 0; i < 6; i++) {
@@ -1863,7 +1164,7 @@
       ctx.beginPath(); ctx.arc(bx, by, 24, 0, TAU); ctx.fillStyle = '#ffd23f'; ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
       ctx.fillStyle = '#1a1206'; ctx.font = '800 28px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(text, bx, by + 1);
+      upright(bx, by, function () { ctx.fillText(text, 0, 1); });
       ctx.restore();
     }
     function drawSinking() {
@@ -1892,7 +1193,7 @@
         ctx.globalAlpha = 0.9;
         ctx.drawImage(shadowCv, X(bx + dx) - ss / 2, Y(by + dy) - ss / 2);
       }
-      if ((phase === 'ballInHand' || (phase === 'cpuThinking' && cpu && !cpu.placed)) && !cue.on) {
+      if ((phase === 'ballInHand' || phase === 'watching' || (phase === 'cpuThinking' && cpu && !cpu.placed)) && !cue.on) {
         ctx.globalAlpha = 0.5; ctx.drawImage(shadowCv, X(bih.x + 6) - ss / 2, Y(bih.y + 9) - ss / 2);
       }
       ctx.restore();
@@ -1908,7 +1209,9 @@
     }
     function drawBallInHand() {
       var cpuPlacing = phase === 'cpuThinking' && cpu && !cpu.placed;
-      if (cue.on || !(phase === 'ballInHand' || cpuPlacing)) return;
+      var watch = phase === 'watching' && !cue.on;
+      if (cue.on || !(phase === 'ballInHand' || cpuPlacing || watch)) return;
+      if (watch) cpuPlacing = true;
       var valid = cpuPlacing || validPlacement(bih.x, bih.y);
       var s = spriteFor(cue);
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1922,13 +1225,13 @@
       ctx.setLineDash([12, 8]); ctx.lineDashOffset = -clock * 30; ctx.stroke(); ctx.setLineDash([]);
       if (!cpuPlacing) {
         ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '700 30px Arial, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(valid ? (cueMove === 'kitchen' ? 'Break from behind the line' : 'Ball in hand') : 'Blocked', bih.x, bih.y - R - 30);
+        upright(turned() ? bih.x + R + 40 : bih.x, turned() ? bih.y : bih.y - R - 30, function () { ctx.fillText(valid ? (cueMove === 'kitchen' ? 'Break from behind the line' : 'Ball in hand') : 'Blocked', 0, 0); });
       }
       ctx.restore();
     }
 
     function drawCueMoveFx() {
-      if (!cueMove || isCpu(turn) || (phase !== 'aiming' && phase !== 'ballInHand')) return;
+      if (!cueMove || isCpu(turn) || !mine() || (phase !== 'aiming' && phase !== 'ballInHand')) return;
       ctx.save();
       if (cueMove === 'kitchen') {
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, HEAD.x, H);
@@ -1955,8 +1258,7 @@
         ctx.globalAlpha = Math.max(0, a);
         ctx.font = '900 ' + size.toFixed(0) + 'px "Arial Black", Arial, sans-serif';
         ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(10,8,4,0.85)'; ctx.lineJoin = 'round';
-        ctx.strokeText(tx.text, tx.x, tx.y - rise);
-        ctx.fillStyle = tx.col; ctx.fillText(tx.text, tx.x, tx.y - rise);
+        upright(turned() ? tx.x + rise : tx.x, turned() ? tx.y : tx.y - rise, function () { ctx.strokeText(tx.text, 0, 0); ctx.fillStyle = tx.col; ctx.fillText(tx.text, 0, 0); });
       });
       ctx.restore();
     }
@@ -2020,13 +1322,14 @@
       if (pred && t - predAt < 24) return pred;
       predAt = t; predKey = key;
       pred = predict(aim, pw, spin, gmode === 'full');
+      pred.shotNo = shotsTaken;
       return pred;
     }
     function predict(angle, power, sp, full) {
       var bs = cloneBalls(balls), c0 = bs[0];
       var st = { ev: 0, cue: [], obj: null, objN: -1, objDone: !full, cueDone: false, objPot: -1, cuePot: -1, objCush: 0, len: 0, stop: null, truncated: false };
       // the cue ball's after-contact line is a short hint (direction + spin bend), not a full replay
-      var maxEv = 1, cap = full ? 380 : 290;
+      var maxEv = 1, cap = (full ? 380 : 290) * phys[turn].aim;
       function pt(arr, b) { arr.push({ x: b.x, y: b.y }); }
       function cueEvent() { st.ev++; if (st.ev > maxEv) { st.cueDone = true; pt(st.cue, c0); } }
       var sink = {
@@ -2049,7 +1352,7 @@
           else if (b.n === st.objN && st.objPot < 0) st.objPot = k;
         }
       };
-      applyStrike(c0, angle, powerToSpeed(power), sp);
+      applyStrike(c0, angle, powerToSpeed(power, phys[turn].power), sp, phys[turn].spin);
       var lx = c0.x, ly = c0.y;
       for (var s = 0; s < 480 * 7; s++) {
         var moving = stepWorld(bs, H_STEP, sink, false);
@@ -2061,7 +1364,7 @@
           if (st.obj && !st.objDone && bs[st.objN].on) {
             var ob = bs[st.objN], lp = st.obj[st.obj.length - 1];
             st.objLen = (st.objLen || 0) + hyp(ob.x - lp.x, ob.y - lp.y); pt(st.obj, ob);
-            if (st.objLen > 950) st.objDone = true;
+            if (st.objLen > 950 * phys[turn].aim) st.objDone = true;
           }
         }
         if (!moving) break;
@@ -2098,6 +1401,15 @@
       ctx.restore();
     }
 
+    // what you see of the other player's aim: just the line to the first contact
+    function drawWatchLine() {
+      if (!net.aim) return;
+      var c = cue.on ? cue : bih, dx = Math.cos(net.aim.sa), dy = Math.sin(net.aim.sa), r = rayCast(c.x, c.y, dx, dy); if (!isFinite(r.t)) return;
+      ctx.save(); ctx.lineWidth = 1.8 * dpr / sc; ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.setLineDash([14, 14]);
+      ctx.beginPath(); ctx.moveTo(c.x + dx * (R + 4), c.y + dy * (R + 4)); ctx.lineTo(c.x + dx * r.t, c.y + dy * r.t); ctx.stroke(); ctx.setLineDash([]);
+      if (r.kind !== 'pocket') { ctx.beginPath(); ctx.arc(c.x + dx * r.t, c.y + dy * r.t, R, 0, TAU); ctx.stroke(); }
+      ctx.restore();
+    }
     function drawGuides() {
       var dx = Math.cos(aim), dy = Math.sin(aim), r = rayCast(cue.x, cue.y, dx, dy);
       if (!isFinite(r.t)) return;
@@ -2126,7 +1438,7 @@
           drawPath(P.obj, 'rgba(255,255,255,', lw * 1.3, 0.95, false);
           if (P.objPot >= 0) drawPotMark(P.objPot, true);
         } else {
-          var L1 = gmode === 'pro' ? 60 + 220 * cos : 110 + 520 * cos;
+          var L1 = (gmode === 'pro' ? 60 + 220 * cos : 110 + 520 * cos) * phys[turn].aim;
           var og = ctx.createLinearGradient(b.x, b.y, b.x + nx * L1, b.y + ny * L1);
           og.addColorStop(0, 'rgba(255,255,255,0.95)'); og.addColorStop(1, 'rgba(255,255,255,0)');
           ctx.strokeStyle = og; ctx.lineWidth = lw * 1.3;
@@ -2157,6 +1469,7 @@
     }
 
     function cueDrawInfo() {
+      if (phase === 'watching' && net.aim && !anim.strike) return { angle: net.aim.sa, back: net.aim.sp * 240, alpha: 1, x: cue.on ? cue.x : bih.x, y: cue.on ? cue.y : bih.y };
       if (!cue.on) return null;
       if (anim.strike) {
         var s = anim.strike, k = Math.min(1, s.t / s.dur);
@@ -2166,108 +1479,46 @@
         var f = anim.follow, ft = f.t;
         var back = -Math.min(1, ft / 0.06) * 26;
         // follow the cue ball's start point, fading out
-        return { angle: f.angle, back: back, alpha: Math.max(0, 1 - ft / 0.45), fx: f.x, fixed: true };
+        return { angle: f.angle, back: back, alpha: Math.max(0, 1 - ft / 0.45), fixed: true, who: f.who };
       }
       if (phase === 'aiming' && !isCpu(turn)) return { angle: aim, back: 0, alpha: 1 };
       if (phase === 'pulling') return { angle: aim, back: pullPower * 240, alpha: 1 };
       if (phase === 'cpuThinking' && cpu && cpu.placed) return { angle: cpu.disp, back: cpu.stage === 'pull' ? pullPower * 240 : 0, alpha: 1 };
       return null;
     }
-    var cueSpr = null;
-    function buildCueSprites() {
-      var st = CUE_STYLES[cfg.cueStyle] || CUE_STYLES.neon, L = CUE_LEN, w0 = 20, w1 = 46, pad = 30;
-      var cw = Math.ceil((L + pad * 2) * sc), ch = Math.ceil((w1 + pad * 2) * sc);
-      var cv = mkCanvas(cw, ch), c2 = cv.getContext('2d');
+    var cueSpr = {};
+    function cueSprite(id) {
+      if (cueSpr[id]) return cueSpr[id];
+      var L = CUE_LEN, w0 = 20, w1 = 46, pad = 30, cw = Math.ceil((L + pad * 2) * sc), ch = Math.ceil((w1 + pad * 2) * sc);
+      var cv = mkCanvas(cw, ch), c2 = cv.getContext('2d'), ok = false;
       c2.setTransform(sc, 0, 0, sc, 0, ch / 2);
-      paintCue(c2, pad, st, L, w0, w1);
+      if (Art && Art.paintCue) { try { Art.paintCue(c2, pad, L, w0, w1, sc, id); ok = true; } catch (e) { if (global.console) console.error(e); } }
+      if (!ok) { c2.fillStyle = '#caa06a'; c2.beginPath(); c2.moveTo(pad, -w0 / 2); c2.lineTo(pad + L, -w1 / 2); c2.lineTo(pad + L, w1 / 2); c2.lineTo(pad, w0 / 2); c2.fill(); }
       // soft shadow sprite: silhouette blurred with the canvas shadow (drawn off-canvas, shadow offset back in)
       var sv = mkCanvas(cw + Math.ceil(40 * sc), ch + Math.ceil(40 * sc)), s2 = sv.getContext('2d'), off = 10000;
       s2.shadowColor = 'rgba(0,0,0,1)'; s2.shadowBlur = Math.max(2, 22 * sc); s2.shadowOffsetX = off;
       s2.setTransform(sc, 0, 0, sc, Math.ceil(20 * sc) - off, sv.height / 2);
       s2.beginPath(); s2.moveTo(pad, -w0 / 2); s2.lineTo(pad + L, -w1 / 2); s2.lineTo(pad + L, w1 / 2); s2.lineTo(pad, w0 / 2); s2.closePath();
       s2.fillStyle = '#000'; s2.fill();
-      cueSpr = { style: cfg.cueStyle, sc: sc, cv: cv, sh: sv, pad: pad, shPad: Math.ceil(20 * sc) };
+      return (cueSpr[id] = { cv: cv, sh: sv, pad: pad, shPad: Math.ceil(20 * sc) });
     }
     function drawCue(info, shadowPass) {
       if (info.alpha <= 0) return;
-      if (!cueSpr || cueSpr.style !== cfg.cueStyle || cueSpr.sc !== sc) buildCueSprites();
-      var bx = info.fixed ? anim.follow.x : cue.x, by = info.fixed ? anim.follow.y : cue.y;
+      var spr = cueSprite(cfg.cues[info.who === undefined ? turn : info.who] || 'house');
+      var bx = info.fixed ? anim.follow.x : info.x !== undefined ? info.x : cue.x, by = info.fixed ? anim.follow.y : info.y !== undefined ? info.y : cue.y;
       var s0 = R + 7 + info.back;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (shadowPass) {
         ctx.globalAlpha = info.alpha * 0.42;
         ctx.translate(X(bx + 14), Y(by + 24)); ctx.rotate(info.angle + PI);
-        ctx.drawImage(cueSpr.sh, (s0 - cueSpr.pad) * sc - cueSpr.shPad, -cueSpr.sh.height / 2);
+        ctx.drawImage(spr.sh, (s0 - spr.pad) * sc - spr.shPad, -spr.sh.height / 2);
       } else {
         ctx.globalAlpha = info.alpha;
         ctx.translate(X(bx), Y(by)); ctx.rotate(info.angle + PI);
-        ctx.drawImage(cueSpr.cv, (s0 - cueSpr.pad) * sc, -cueSpr.cv.height / 2);
+        ctx.drawImage(spr.cv, (s0 - spr.pad) * sc, -spr.cv.height / 2);
       }
       ctx.restore();
-    }
-    function paintCue(ctx, s0, st, L, w0, w1) {
-      function wAt(s) { return w0 + (w1 - w0) * Math.pow(s / L, 0.85); }
-      function band(a, b, fill) {
-        var wa = wAt(a) / 2, wb = wAt(b) / 2;
-        ctx.beginPath(); ctx.moveTo(s0 + a, -wa); ctx.lineTo(s0 + b, -wb); ctx.lineTo(s0 + b, wb); ctx.lineTo(s0 + a, wa); ctx.closePath();
-        ctx.fillStyle = fill; ctx.fill();
-      }
-      function outline() {
-        ctx.beginPath(); ctx.moveTo(s0 + 4, -w0 / 2);
-        for (var s = 0; s <= L; s += 50) ctx.lineTo(s0 + s, -wAt(s) / 2);
-        for (s = L; s >= 0; s -= 50) ctx.lineTo(s0 + s, wAt(s) / 2);
-        ctx.lineTo(s0 + 4, w0 / 2); ctx.quadraticCurveTo(s0 - 2, 0, s0 + 4, -w0 / 2); ctx.closePath();
-      }
-      var J = L * 0.40, PT = L * 0.15, WA = L * 0.69, WB = L * 0.89, CAP = L * 0.025;
-      if (st.glow) { ctx.save(); ctx.shadowColor = st.glow; ctx.shadowBlur = 26 * sc; outline(); ctx.fillStyle = 'rgba(0,0,0,0.01)'; ctx.fill(); ctx.restore(); }
-      // butt: forearm gradient
-      var bg = ctx.createLinearGradient(s0 + J, 0, s0 + L, 0);
-      bg.addColorStop(0, st.butt[0]); bg.addColorStop(0.45, st.butt[1]); bg.addColorStop(1, st.butt[2]);
-      band(J, L, bg);
-      // maple shaft with faint grain
-      var sg = ctx.createLinearGradient(s0, 0, s0 + J, 0);
-      sg.addColorStop(0, st.shaft[0]); sg.addColorStop(1, st.shaft[1]);
-      band(22, J, sg);
-      ctx.strokeStyle = 'rgba(120,80,30,0.10)'; ctx.lineWidth = 1;
-      for (var gq = -2; gq <= 2; gq++) { ctx.beginPath(); ctx.moveTo(s0 + 40, gq * 1.6); ctx.lineTo(s0 + J, gq * wAt(J) / 6); ctx.stroke(); }
-      // four long inlaid points from the forearm into the joint, each with a veneer edge
-      for (var q = -1; q <= 1; q += 2) {
-        var wj = wAt(J) / 2, tipX = s0 + J + PT * 0.05;
-        ctx.beginPath(); ctx.moveTo(s0 + J + PT, q * wAt(J + PT) / 2); ctx.lineTo(tipX - PT * 0.0 + PT * 0.0 + 2, q * wj * 0.15); ctx.lineTo(s0 + J + PT, q * wAt(J + PT) * 0.12); ctx.closePath();
-        ctx.fillStyle = st.points; ctx.fill(); ctx.strokeStyle = st.ring; ctx.lineWidth = 1.4; ctx.stroke();
-      }
-      // linen wrap with a woven texture
-      band(WA, WB, st.wrap);
-      ctx.lineWidth = 1.6;
-      for (var wv = WA + 6; wv < WB; wv += 11) {
-        var ww = wAt(wv) / 2;
-        ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.moveTo(s0 + wv, -ww); ctx.lineTo(s0 + wv + 6, ww); ctx.stroke();
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(s0 + wv + 5, -ww); ctx.lineTo(s0 + wv + 11, ww); ctx.stroke();
-      }
-      // metal joint collar + trim rings
-      var met = ctx.createLinearGradient(0, -w1 / 2, 0, w1 / 2);
-      met.addColorStop(0, '#6f7378'); met.addColorStop(0.3, '#ffffff'); met.addColorStop(0.55, '#b9bec4'); met.addColorStop(1, '#3d4045');
-      band(J - 16, J + 6, met);
-      band(J + 6, J + 10, st.ring);
-      band(WA - 10, WA, st.ring); band(WB, WB + 10, st.ring);
-      band(L - CAP - 8, L - CAP, met);
-      band(L - CAP, L, st.cap);
-      // ivory ferrule + rounded chalked tip
-      band(10, 26, '#f6f1e4');
-      ctx.beginPath(); ctx.moveTo(s0 + 12, -wAt(12) / 2); ctx.lineTo(s0 + 4, -w0 / 2 + 0.5); ctx.quadraticCurveTo(s0 - 2, 0, s0 + 4, w0 / 2 - 0.5); ctx.lineTo(s0 + 12, wAt(12) / 2); ctx.closePath();
-      ctx.fillStyle = '#3d74db'; ctx.fill();
-      // round the stick: cylindrical light along the whole taper
-      outline(); ctx.save(); ctx.clip();
-      for (var sl = 0; sl < L; sl += 60) {
-        var wv2 = wAt(sl + 30);
-        var cyl = ctx.createLinearGradient(0, -wv2 / 2, 0, wv2 / 2);
-        cyl.addColorStop(0, 'rgba(0,0,0,0.45)'); cyl.addColorStop(0.22, 'rgba(255,255,255,0.38)'); cyl.addColorStop(0.32, 'rgba(255,255,255,0.12)');
-        cyl.addColorStop(0.7, 'rgba(0,0,0,0.10)'); cyl.addColorStop(1, 'rgba(0,0,0,0.55)');
-        ctx.fillStyle = cyl; ctx.fillRect(s0 + sl, -wv2 / 2 - 1, 61, wv2 + 2);
-      }
-      ctx.restore();
-      outline(); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
     }
     function drawCallFx() {
       if (phase !== 'callPocket') return;
@@ -2281,10 +1532,6 @@
         ctx.restore();
         if (hot) drawBadge(p, '8');
       }
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      rrect(ctx, W / 2 - 330, H / 2 - 50, 660, 100, 50); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = '700 44px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('Click a pocket for the 8-ball', W / 2, H / 2 + 2);
       ctx.restore();
     }
     function drawParticles() {
@@ -2307,10 +1554,11 @@
     /* ---------- input ---------- */
     function toTable(e) {
       var rect = canvas.getBoundingClientRect();
+      if (turned()) { var u = rect.bottom - e.clientY, v = e.clientX - rect.left; return { x: (u * bw / (rect.height || 1) - ox) / sc, y: (v * bh / (rect.width || 1) - oy) / sc }; }
       var px = (e.clientX - rect.left) * (bw / (rect.width || 1)), py = (e.clientY - rect.top) * (bh / (rect.height || 1));
       return { x: (px - ox) / sc, y: (py - oy) / sc };
     }
-    function humanTurn() { return !isCpu(turn) && phase !== 'gameOver'; }
+    function humanTurn() { return !isCpu(turn) && mine() && phase !== 'gameOver'; }
     var lastPAng = null;
     function setAimTo(p, fine) {
       var dx = p.x - cue.x, dy = p.y - cue.y; if (hyp(dx, dy) <= R * 0.6) return;
@@ -2456,7 +1704,11 @@
     var api = {
       on: on, off: off,
       newGame: function (o) { newGame(o); return api; },
-      setCueStyle: function (s) { if (CUE_STYLES[s]) { cfg.cueStyle = s; emitState(); } return api; },
+      /* { cues: [id, id], stats: [cueStats, cueStats], look: { table, cloth }, balls: setId } */
+      dress: function (o) { dress(o || {}); render(); emitState(); return api; },
+      startRemote: function (m) { startRemote(m); return api; },
+      fromServer: function (m) { fromServer(m); return api; },
+      pause: function (b) { paused = !!b; if (!paused) lastTs = 0; return api; },
       setSound: function (b) { cfg.sound = !!b; if (cfg.sound) ensureAudio(); emitState(); return api; },
       setPower: function (p) { sliderPower = clamp(Number(p) || 0, 0, 1); return api; },
       setSpin: function (x, y) {
@@ -2487,7 +1739,7 @@
         return strike(sliderPower, aim, spin, false);
       },
       callPocket: function (k) { return doCallPocket(k); },
-      resize: function () { resize(); return api; },
+      resize: function (box) { if (box) frameBox = box; resize(); return api; },
       getState: snapshot,
       destroy: function () {
         destroyed = true; global.cancelAnimationFrame(raf);
@@ -2516,7 +1768,7 @@
       setBreak: function (v) { isBreak = !!v; },
       setTurn: function (t, inHand) { startTurn(t, !!inHand); },
       pocketGeom: function () { return { pockets: POCKETS, caps: CAPS, cushions: CUSHIONS, W: W, H: H, R: R, RAIL: RAIL }; },
-      toScreen: function (x, y) { var r = canvas.getBoundingClientRect(); return { x: r.left + X(x) * r.width / bw, y: r.top + Y(y) * r.height / bh }; },
+      toScreen: function (x, y) { var r = canvas.getBoundingClientRect(); if (turned()) return { x: r.left + Y(y) * r.width / bh, y: r.bottom - X(x) * r.height / bw }; return { x: r.left + X(x) * r.width / bw, y: r.top + Y(y) * r.height / bh }; },
       render: render,
       roll: function (n, x, y, vx, vy) {
         var b = balls[n]; b.x = x; b.y = y; resetBall(b); b.vx = vx; b.vy = vy; b.moving = true;
@@ -2525,6 +1777,7 @@
       },
       pastMouth: function (k, x, y) { return pastMouth(POCKETS[k], x, y); },
       stats: function () { return stats; },
+      net: function () { return net; },
       speedToPower: speedToPower,
       judge: judge
     };
@@ -2541,7 +1794,6 @@
     ASPECT: ASPECT,
     TABLE: { width: W, height: H, rail: RAIL, ballRadius: R },
     POCKET_NAMES: POCKET_NAMES.slice(),
-    CUE_STYLES: Object.keys(CUE_STYLES),
     ballColor: ballColor,
     createGame: createGame,
     _debug: { last: null }

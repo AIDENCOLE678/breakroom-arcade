@@ -27,7 +27,7 @@
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'server' }; }).then(function (j) { if (r.status === 401 && B.mode === 'online') dropSession(); if (j && j.ok === undefined) j.ok = r.ok; return j; }); })
       .catch(function () { return { ok: false, error: 'network' }; }).finally(function () { clearTimeout(tm); });
   }
-  function dropSession() { token = null; write(TOKEN, null); closeSocket(); B.mode = null; B.user = B.profile = B.summary = B.match = B.queued = null; emit('signedOut'); }
+  function dropSession() { token = null; held = null; write(TOKEN, null); closeSocket(); B.mode = null; B.user = B.profile = B.summary = B.match = B.queued = null; emit('signedOut'); }
   function enter(j) { if (!j.ok) return j; token = j.token || token; write(TOKEN, token); B.mode = 'online'; B.user = j.user; setProfile(j.profile, j.summary); openSocket(); emit('signedIn', B); return j; }
 
   /* ---------- socket ---------- */
@@ -45,12 +45,18 @@
   }
   function again() { ws = null; setConn('reconnecting'); if (B.queued) { B.queued = null; emit('queue', null); } retry++; retryT = setTimeout(openSocket, Math.min(8000, 400 * Math.pow(1.7, retry))); }
   function closeSocket() { wantSocket = false; clearTimeout(retryT); clearInterval(pingT); if (ws) { var w = ws; ws = null; try { w.close(1000); } catch (e) { /* already closed */ } } setConn('closed'); }
+  // asked to play before the connection is up: hold the request for a few seconds instead of losing it
+  var held = null;
+  function ask(m) {
+    if (B.conn === 'open' && raw(m)) return; held = { m: m, till: Date.now() + 8000 }; var h = held; openSocket();
+    setTimeout(function () { if (held === h) { held = null; emit('error', { error: 'network' }); } }, 8000);
+  }
   function raw(m) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; }
 
   /* every message, online or guest, lands here */
   function onMsg(m) {
     switch (m.t) {
-      case 'hello': retry = 0; setConn('open'); if (m.user) B.user = m.user; if (m.presence) B.presence = m.presence; setProfile(m.profile, m.summary); if (!m.inMatch && B.match) { B.match = null; emit('matchLost'); } emit('presence', B.presence); break;
+      case 'hello': retry = 0; setConn('open'); if (m.user) B.user = m.user; if (m.presence) B.presence = m.presence; setProfile(m.profile, m.summary); if (!m.inMatch && B.match) { B.match = null; emit('matchLost'); } emit('presence', B.presence); if (held) { var h = held.m; held = null; if (!m.inMatch) raw(h); } break;
       case 'presence': B.presence = { online: m.online, venues: m.venues || {} }; emit('presence', B.presence); break;
       case 'queued': B.queued = m.off ? null : { venue: m.venue, game: m.game, at: Date.now() }; emit('queue', B.queued); break;
       case 'profile': setProfile(m.profile, m.summary); if (m.events && m.events.length) emit('rewards', { events: m.events, why: m.why }); break;
@@ -111,9 +117,9 @@
     if (!B.profile || !ACTIONS[what]) return Promise.resolve({ ok: false, error: 'bad-action' });
     var t = Date.now(); C.refresh(B.profile, t, 'guest'); var r = ACTIONS[what](B.profile, args || {}, t); guestSync(); return Promise.resolve(r);
   };
-  B.queue = function (venue, game) { if (B.mode === 'online') { if (!raw({ t: 'queue', venue: venue, game: game })) emit('error', { error: 'network' }); } else guestMatch(venue, game); };
-  B.cancelQueue = function () { if (B.mode === 'online') raw({ t: 'cancel' }); B.queued = null; emit('queue', null); };
-  B.house = function (venue, game) { if (B.mode === 'online') raw({ t: 'house', venue: venue, game: game }); else guestMatch(venue, game); };   // play a house player now
+  B.queue = function (venue, game) { if (B.mode === 'online') ask({ t: 'queue', venue: venue, game: game }); else guestMatch(venue, game); };
+  B.cancelQueue = function () { held = null; if (B.mode === 'online') raw({ t: 'cancel' }); B.queued = null; emit('queue', null); };
+  B.house = function (venue, game) { if (B.mode === 'online') ask({ t: 'house', venue: venue, game: game }); else guestMatch(venue, game); };   // play a house player now
   B.send = function (m) { if (B.mode === 'online') return raw(m); if (local) local.handle(0, m); return !!local; };       // in-match and social messages
   B.reconnect = function () { if (B.mode === 'online') openSocket(); };
   window.addEventListener('online', function () { if (B.mode === 'online' && !ws) { clearTimeout(retryT); openSocket(); } });
