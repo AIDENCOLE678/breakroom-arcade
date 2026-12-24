@@ -26,7 +26,7 @@
   var E_BALL = 0.94, E_CUSH = 0.78;
   var MIN_SPEED = 160, MAX_SPEED = 10350, POW_EXP = 1.45;
   var H_STEP = 1 / 480, REST_V = 7, EDGE = CA + 4;
-  var PULL_MAX = 460, CUE_LEN = 1650;
+  var PULL_MAX = 460, CUE_LEN = 1360;
   var HEAD = { x: W * 0.25, y: H / 2 }, FOOT = { x: W * 0.75, y: H / 2 };
   var POCKET_NAMES = ['top-left corner', 'top side', 'top-right corner', 'bottom-left corner', 'bottom side', 'bottom-right corner'];
 

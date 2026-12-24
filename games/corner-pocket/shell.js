@@ -1,9 +1,9 @@
-/*! Corner Pocket shell: front desk (sign in), lift lobby, store, rewards, friends, rankings, staff badge and settings.
+/*! Corner Pocket shell: front desk (sign in), lobby, store, rewards, friends, rankings, staff badge and settings.
     Owns #cp-shell and the #cp-room backdrop. Everything numeric comes from shared/economy.js, everything stateful from CPBackend.
     Views are plain functions that return HTML; morph() applies the difference, so focus, scroll and painted canvases survive updates. */
 (function () {
   'use strict';
-  var E = window.CornerPocketEconomy, C = window.CornerPocketCareer, B = window.CPBackend;
+  var E = window.CornerPocketEconomy, C = window.CornerPocketCareer, B = window.CPBackend, V = window.CPView;
   var doc = document, body = doc.body, root = doc.getElementById('cp-shell'), app = doc.getElementById('cp-app'), cv = doc.getElementById('cp-room');
   if (!root) { if (E) guidePage(); return; }
   // old links to the rules on this page
@@ -19,7 +19,7 @@
     put('levels', table(['Level', 'Badge says', 'XP to the next', 'Pays'], [1, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(function (n) { var r = E.levelReward(n); return [n, E.titleOf(n), n < E.MAX_LEVEL ? E.fmt(E.xpNeed(n)) : 'Top level', n > 1 ? E.fmt(r.coins) + ' coins, ' + r.gems + ' gems' : 'You start here']; })));
     put('league', table(['League', 'Move up with', 'Drop below', 'Gems'], E.LEAGUES.map(function (l) { return [l.name, l.up === Infinity ? 'Top league' : l.up + ' points', l.down ? l.down + ' points' : 'You cannot', l.gems]; })));
   }
-  if (!E || !C || !B) { root.innerHTML = '<div class="cs-noscript"><p class="cs-noscript__sign">Corner Pocket</p><p>Part of the game did not load. Check your connection and reload the page.</p></div>'; return; }
+  if (!E || !C || !B || !V) { root.innerHTML = '<div class="cs-noscript"><p class="cs-noscript__sign">Corner Pocket</p><p>Part of the game did not load. Check your connection and reload the page.</p></div>'; return; }
 
   /* ================================================================== helpers */
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -163,8 +163,10 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   }
   function known(el) { var k = el.getAttribute('data-th').split('|'); return !!cache[k.join('|') + '|' + el.clientWidth + 'x' + el.clientHeight + '@' + Math.min(2, window.devicePixelRatio || 1)]; }
   // whatever is on screen first, nearest the middle of the window
-  function nextJob() { var best = 0, bd = Infinity, mid = window.innerHeight / 2; jobs.forEach(function (el, i) { var r = el.getBoundingClientRect(), d = el.classList.contains('is-big') ? -1 : Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = i; } }); return jobs.splice(best, 1)[0]; }
-  function pumpJobs() { jobT = 0; var t = performance.now(); while (jobs.length && performance.now() - t < 14) paintThumb(nextJob()); if (jobs.length) jobT = setTimeout(pumpJobs, 0); }
+  function nextJob() { var best = 0, bd = Infinity, mid = V.h / 2; jobs.forEach(function (el, i) { var r = V.rect(el), d = el.classList.contains('is-big') ? -1 : Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = i; } }); return jobs.splice(best, 1)[0]; }
+  // painting waits while cards are on the move: a picture can take longer than a frame
+  var still = 0; function moving() { return !!flick || performance.now() < still; }
+  function pumpJobs() { jobT = 0; if (moving()) { jobT = setTimeout(pumpJobs, 90); return; } var t = performance.now(); while (jobs.length && performance.now() - t < 9) paintThumb(nextJob()); if (jobs.length) jobT = setTimeout(pumpJobs, 16); }
   function job(el) { if (jobs.indexOf(el) < 0) jobs.push(el); if (!jobT) jobT = setTimeout(pumpJobs, 0); }
   var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); job(e.target); } }); }, { rootMargin: '240px' }) : null;
   function hydrate(host) { $all('[data-th]', host).forEach(function (el) { if (el._done && el.firstChild) return; if (known(el)) paintThumb(el); else if (io) io.observe(el); else job(el); }); }
@@ -172,11 +174,11 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   /* ================================================================== the room behind everything */
   var fxc = doc.createElement('canvas'), room = { id: null, dim: -1, w: 0, h: 0 }, fxT = 0;
   fxc.id = 'cp-room-fx'; fxc.setAttribute('aria-hidden', 'true'); if (cv && cv.parentNode) cv.parentNode.insertBefore(fxc, cv.nextSibling);
-  function paintRoom(id, dim, dir) {
+  function paintRoom(id, dim) {
     if (!cv) return; if (!has(E.VENUE, id)) id = 'break-room';
-    var w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, w * h > 1500000 ? 1 : 1.5); if (!w || !h) return;
+    var w = V.w, h = V.h, dpr = dim ? Math.min(window.devicePixelRatio || 1, w * h > 1500000 ? 1 : 1.5) : 1; if (!w || !h) return;
     if (room.id === id && room.dim === dim && room.w === w && room.h === h) return;
-    if (dir && room.id && !calm() && !doc.hidden) travel(dir);
+    if (room.id && room.id !== id && room.w === w && !calm() && !doc.hidden) fade();
     room = { id: id, dim: dim, w: w, h: h }; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     var x = cv.getContext('2d'), pic = roomPic(id, dim, w, h, dpr);
     if (pic) x.drawImage(pic, 0, 0);
@@ -190,23 +192,22 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
     if (!R || typeof R.paint !== 'function') return null; var c = doc.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); x.setTransform(dpr, 0, 0, dpr, 0, 0);
     try { R.paint(x, w, h, id, { dim: dim }); } catch (e) { console.warn('room failed', id, e); return null; } pics.push({ k: k, c: c }); if (pics.length > 5) pics.shift(); return c;
   }
-  function ahead(w, h, dpr) { if (doc.hidden || !B.mode || S.tab !== 'home' || body.getAttribute('data-screen') !== 'home' || w !== window.innerWidth) return; var i = venue().i, l = [i + 1, i - 1].filter(function (n) { return E.VENUES[n]; }); (function go() { var n = l.shift(); if (n === undefined || S.tab !== 'home' || S.mm) return; roomPic(E.VENUES[n].id, 0, w, h, dpr); aheadT = setTimeout(go, 700); })(); }
-  // the lift moves: the old floor slides away while the new one arrives
-  function travel(dir) {
+  function ahead(w, h, dpr) { if (doc.hidden || !B.mode || S.tab !== 'home' || body.getAttribute('data-screen') !== 'home' || w !== V.w) return; var i = venue().i, l = [i + 1, i - 1].filter(function (n) { return E.VENUES[n]; }); (function go() { var n = l[0]; if (n === undefined || S.tab !== 'home' || S.mm) return; if (moving()) { aheadT = setTimeout(go, 500); return; } l.shift(); roomPic(E.VENUES[n].id, 0, w, h, dpr); aheadT = setTimeout(go, 700); })(); }
+  // the old floor melts into the new one
+  function fade() {
     $all('.cs-ghost').forEach(function (g) { g.remove(); });
-    var g = doc.createElement('canvas'), s = 0.5; g.width = Math.max(1, Math.round(cv.width * s)); g.height = Math.max(1, Math.round(cv.height * s)); g.getContext('2d').drawImage(cv, 0, 0, g.width, g.height); g.className = 'cs-ghost ' + (dir > 0 ? 'is-up' : 'is-down'); g.setAttribute('aria-hidden', 'true'); cv.parentNode.insertBefore(g, cv.nextSibling);
-    cv.classList.remove('is-in-up', 'is-in-down'); void cv.offsetWidth; cv.classList.add(dir > 0 ? 'is-in-up' : 'is-in-down');
-    setTimeout(function () { g.remove(); cv.classList.remove('is-in-up', 'is-in-down'); }, 560);
+    var g = doc.createElement('canvas'), s = 0.5; g.width = Math.max(1, Math.round(cv.width * s)); g.height = Math.max(1, Math.round(cv.height * s)); g.getContext('2d').drawImage(cv, 0, 0, g.width, g.height); g.className = 'cs-ghost'; g.setAttribute('aria-hidden', 'true'); cv.parentNode.insertBefore(g, cv.nextSibling);
+    setTimeout(function () { g.remove(); }, 520);
   }
   function fxLoop() { clearTimeout(fxT); fxc.getContext('2d').clearRect(0, 0, fxc.width, fxc.height); fxT = setTimeout(fxTick, 60); }
   function fxTick() {
     var R = window.CornerPocketRooms, x = fxc.getContext('2d'), tab = body.getAttribute('data-tab'), quiet = body.getAttribute('data-screen') === 'match' || dlgs.length;
-    if (!R || typeof R.fx !== 'function') return; x.clearRect(0, 0, fxc.width, fxc.height); if (calm()) return;
+    if (!R || typeof R.fx !== 'function') return; if (moving()) { fxT = setTimeout(fxTick, 120); return; } x.clearRect(0, 0, fxc.width, fxc.height); if (calm()) return;
     if (body.getAttribute('data-screen') !== 'match' && tab !== 'home' && tab !== 'auth') { fxT = setTimeout(fxTick, 600); return; }        // nothing to see behind a page
-    if (!doc.hidden) { x.save(); try { R.fx(x, room.w, room.h, room.id, performance.now(), { dim: room.dim }); } catch (e) { x.restore(); console.warn('room fx failed', room.id, e); return; } x.restore(); }
+    if (!doc.hidden && !moving()) { x.save(); try { R.fx(x, room.w, room.h, room.id, performance.now(), { dim: room.dim }); } catch (e) { x.restore(); console.warn('room fx failed', room.id, e); return; } x.restore(); }
     fxT = setTimeout(fxTick, doc.hidden ? 600 : quiet ? 90 : 42);
   }
-  var rsT = 0; window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(function () { paintRoom(room.id || 'break-room', room.dim < 0 ? 0 : room.dim); $all('[data-th]').forEach(function (el) { if (io) io.observe(el); else job(el); }); }, 180); });
+  var rsT = 0; V.on(function () { clearTimeout(rsT); rsT = setTimeout(function () { paintRoom(room.id || 'break-room', room.dim < 0 ? 0 : room.dim); $all('[data-th]').forEach(function (el) { if (io) io.observe(el); else job(el); }); }, 180); });
 
   /* ================================================================== state */
   var S = {
@@ -275,7 +276,8 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   function gameName(g) { return g === '9ball' ? '9-ball' : '8-ball'; }
 
   /* ================================================================== front desk: sign in, create account, visitor pass */
-  function sign(small) { return '<div class="cs-sign' + (small ? ' cs-sign--small' : '') + '"><span class="cs-sign__a">Corner</span><span class="cs-sign__b">Pocket</span></div>'; }
+  // the mark: a corner of the table with one ball on its way in
+  function sign() { return '<div class="cs-sign"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cs-mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb13b"/><stop offset=".5" stop-color="#ff5e4d"/><stop offset="1" stop-color="#ee2a7b"/></linearGradient></defs><path d="M57 7H27A20 20 0 0 0 7 27v30" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><circle cx="41" cy="41" r="17" fill="url(#cs-mk)"/><ellipse cx="35" cy="34" rx="5" ry="3.4" fill="#fff" opacity=".75" transform="rotate(-38 35 34)"/></svg><span class="cs-sign__a">Corner</span><span class="cs-sign__b">Pocket</span></div>'; }
   function field(id, label, type, o) {
     o = o || {}; var bad = S.authErr && S.authErr.field === id;
     return '<div class="cs-field' + (bad ? ' is-bad' : '') + '"><label for="f-' + id + '">' + label + '</label><span class="cs-field__in"><input id="f-' + id + '" name="' + (o.name || id) + '" type="' + type + '" autocomplete="' + (o.auto || 'off') + '"' + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.val ? ' value="' + esc(o.val) + '"' : '') + ' ' + (o.opt ? '' : 'required ') + 'autocapitalize="' + (o.cap || 'none') + '" spellcheck="false" enterkeyhint="' + (o.key || 'next') + '"' + (o.hint || bad ? ' aria-describedby="' + (bad ? 'auth-err ' : '') + (o.hint ? 'h-' + id : '') + '"' : '') + (bad ? ' aria-invalid="true"' : '') + '>' +
@@ -296,7 +298,7 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
         : !B.canRegister ? '<div class="cs-closed"><h2>New accounts are closed</h2><p>Ask whoever runs the club to add you, or play as a guest for now.</p></div>'
         : '<form data-f="register" data-key="register" class="cs-form" novalidate>' + err + field('name', 'Display name', 'text', { auto: 'nickname', cap: 'words', max: 16, hint: 'What other players see.' }) + field('username', 'Username', 'text', { auto: 'username', max: 20, hint: '3 to 20 letters, numbers, dots, dashes or underscores. You sign in with this.' }) + field('password', 'Password', 'password', { auto: 'new-password', max: 200, key: B.needsCode ? 'next' : 'go', hint: 'At least 8 characters. Use one you do not use for work.' }) +
           (B.needsCode ? field('code', 'Staff code', 'text', { max: 60, key: 'go', hint: 'Ask whoever runs the club for it.' }) : '') + '<button class="cs-btn cs-btn--big"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + (busy ? 'Printing your badge' : 'Create account') + '</button></form>');
-    return '<main class="cs-auth"><div class="cs-auth__left">' + sign() + '<p class="cs-auth__line">By day it is an office. After hours, there is a pool table on every floor.</p></div><div class="cs-auth__desk' + (B.serverUp ? '' : ' is-guestonly') + '"><h1 class="cs-sr">Corner Pocket sign in</h1>' + (B.serverUp ? '' : guestCard()) + '<section class="cs-reader" aria-label="Staff entrance"><span class="cs-reader__lamp" aria-hidden="true"></span>' + desk + '</section>' + (B.serverUp ? guestCard() : '') + '</div>' +
+    return '<main class="cs-auth"><div class="cs-auth__left">' + sign() + '<p class="cs-auth__line">By day it is an office. After hours there is a pool table on every floor.</p></div><div class="cs-auth__desk' + (B.serverUp ? '' : ' is-guestonly') + '"><h1 class="cs-sr">Corner Pocket sign in</h1>' + (B.serverUp ? '' : guestCard()) + '<section class="cs-reader" aria-label="Staff entrance"><span class="cs-reader__lamp" aria-hidden="true"></span>' + desk + '</section>' + (B.serverUp ? guestCard() : '') + '</div>' +
       '<p class="cs-auth__foot"><a href="../../index.html">Breakroom Arcade</a><a href="guide.html">Guide and rules</a><a href="guide.html#privacy">Privacy</a></p></main>';
   }
 
@@ -342,37 +344,48 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   function venue() { return E.VENUE[S.venue] || (S.venue = bestVenue().id, E.VENUE[S.venue]); }
   function here(id) { var n = B.presence.venues ? B.presence.venues[id] : 0; if (n && typeof n === 'object') n = n.playing || n.count || 0; return Number(n) || 0; }
   function floorLabel(v) { var st = venueState(v); return 'Floor ' + (v.i + 1) + ', ' + v.name + '. ' + E.fmt(v.stake) + ' coins a seat.' + (st.locked ? ' Locked until level ' + v.level + '.' : st.poor ? ' Not enough coins.' : ''); }
-  function liftPanel() {
-    var cur = venue();
-    return '<section class="cs-lift" aria-label="Lift: choose a floor"><div class="cs-lift__dial"><button data-a="floorStep" data-v="1" aria-label="Up one floor"' + (cur.i >= E.VENUES.length - 1 ? ' disabled' : '') + '>' + ui('up', 20) + '</button><output class="cs-lift__no" aria-live="off">' + (cur.i + 1) + '</output><button data-a="floorStep" data-v="-1" aria-label="Down one floor"' + (cur.i < 1 ? ' disabled' : '') + '>' + ui('down', 20) + '</button></div>' +
-      '<div class="cs-lift__keys" role="radiogroup" aria-label="Floors">' + map(E.VENUES, function (v) { var st = venueState(v), on = v === cur; return '<button role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" class="cs-key' + (st.locked ? ' is-locked' : st.poor ? ' is-poor' : '') + '" data-key="fl' + v.i + '" data-a="floor" data-v="' + v.id + '" aria-label="' + esc(floorLabel(v)) + '" title="' + esc(v.name) + '"><span>' + (v.i + 1) + '</span></button>'; }) + '</div>' +
-      '<button class="cs-lift__all" data-a="building">' + ui('floors', 20) + '<span>All floors</span></button></section>';
+  // every floor is a card in the colours of its own table: flick through them, or tap one
+  function deck() {
+    var cur = venue(), A = window.CornerPocketArt;
+    return '<section class="cs-deck" aria-label="Choose a floor"><div class="cs-deck__row" role="radiogroup" aria-label="Floors">' + map(E.VENUES, function (v) {
+      var st = venueState(v), on = v === cur, o = v.i - cur.i, n = here(v.id), k = A && A.clothColors ? A.clothColors(v.cloth, v.table) : { nose: '#45f0d3', mid: '#1592ff', edge: '#1a1447' };
+      return '<button role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" class="cs-fcard' + (st.locked ? ' is-locked' : '') + (Math.abs(o) > 3 ? ' is-out' : Math.abs(o) > 2 ? ' is-far' : '') + '" data-key="fl' + v.i + '" data-a="floor" data-v="' + v.id + '" style="--o:' + o + ';--z:' + (30 - Math.abs(o)) + ';--c1:' + k.nose + ';--c2:' + k.mid + ';--c3:' + k.edge + '" aria-label="' + esc(floorLabel(v)) + '">' +
+        '<span class="cs-fcard__no">' + (v.i + 1) + '</span>' + (st.locked ? '<span class="cs-fcard__chip">' + ui('lock', 14) + 'Level ' + v.level + '</span>' : n ? '<span class="cs-fcard__chip is-on">' + n + ' here now</span>' : '') +
+        '<span class="cs-fcard__art">' + (Math.abs(o) > 4 ? '' : th('venue', v.table + '/' + v.cloth)) + '</span><span class="cs-fcard__t"><b>' + esc(v.name) + '</b><small>' + esc(v.blurb) + '</small></span><span class="cs-fcard__w"><small>Win</small>' + coins(v.pot, 22) + '</span></button>'; }) + '</div>' +
+      '<button class="cs-deck__go is-prev" data-a="floorStep" data-v="-1" aria-label="Down one floor"' + (cur.i < 1 ? ' disabled' : '') + '>' + ui('left', 24) + '</button><button class="cs-deck__go is-next" data-a="floorStep" data-v="1" aria-label="Up one floor"' + (cur.i >= E.VENUES.length - 1 ? ' disabled' : '') + '>' + ui('right', 24) + '</button></section>';
   }
   function ballIc(n) { return '<span class="cs-ball cs-ball--' + n + '" aria-hidden="true"><i>' + n + '</i></span>'; }
   function gameSwitch(cur, a) { return '<div class="cs-game" role="radiogroup" aria-label="Game">' + map([['8ball', 8, '8-ball'], ['9ball', 9, '9-ball']], function (g) { var on = cur === g[0]; return '<button role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-a="' + a + '" data-v="' + g[0] + '">' + ballIc(g[1]) + '<span>' + g[2] + '</span></button>'; }) + '</div>'; }
-  function plate() {
-    var v = venue(), st = venueState(v), n = here(v.id), best = bestVenue(), broke = B.profile.coins < E.VENUES[0].stake, fresh = B.profile.firstWin !== C.dayKey(Date.now());
-    var facts = '<dl class="cs-plate__facts"><div><dt>Seat</dt><dd>' + coins(v.stake, 22) + '</dd></div><div><dt>Winner takes</dt><dd>' + coins(v.pot, 22) + '</dd></div><div><dt>' + (fresh ? 'First win today' : 'Win worth') + '</dt><dd class="cs-plate__xp">' + commas(fresh ? v.xp * 2 : v.xp) + ' XP</dd></div></dl>';
-    var who = online() ? (n ? plural(n, 'person', 'people') + ' on this floor now' : 'Nobody on this floor right now') : 'House players only as a guest', act;
-    if (st.ok) act = '<button class="cs-play" data-a="play"><span class="cs-play__t">Play</span><span class="cs-play__s">' + gameName(S.game) + ' for ' + E.fmt(v.stake) + ' coins</span></button>';
-    else act = '<div class="cs-why"><p>' + ui(st.locked ? 'lock' : 'coin', 20) + '<span>' + esc(st.why) + '</span></p><div>' + (broke ? btn(B.summary.tipReady ? 'Empty the tip jar' : 'Free coins', B.summary.tipReady ? 'tip' : 'go', B.summary.tipReady ? null : 'rewards:today', 'cs-btn--big') : best !== v ? btn('Go to floor ' + (best.i + 1) + ', ' + esc(best.name), 'floor', best.id, 'cs-btn--big') : '') + '</div></div>';
-    return '<section class="cs-floor" aria-label="Selected floor"><div class="cs-plate' + (st.locked ? ' is-locked' : '') + '"><div class="cs-plate__in"><div class="cs-plate__head"><span class="cs-plate__no" aria-hidden="true">' + (v.i + 1) + '</span><div><h1>' + esc(v.name) + '</h1><p>' + esc(v.blurb) + '</p></div></div>' + facts + '<p class="cs-plate__who">' + '<i class="' + (n ? 'is-on' : '') + '" aria-hidden="true"></i>' + who + '. ' + v.clock + ' seconds a shot.</p></div></div>' +
-      '<div class="cs-go">' + gameSwitch(S.game, 'game') + act + '</div></section>';
+  function goRow() {
+    var v = venue(), st = venueState(v), n = here(v.id), best = bestVenue(), broke = B.profile.coins < E.VENUES[0].stake, fresh = B.profile.firstWin !== C.dayKey(Date.now()), act;
+    if (st.ok) act = '<button class="cs-play" data-a="play"><span class="cs-play__t">Play</span><span class="cs-play__s">' + ic('coin', 24) + '<b>' + num(v.stake) + '</b><span class="cs-sr"> coins a seat, ' + gameName(S.game) + '</span></span></button>';
+    else act = '<div class="cs-why"><p>' + ui(st.locked ? 'lock' : 'coin', 20) + '<span>' + esc(st.why) + '</span></p>' + (broke ? btn(B.summary.tipReady ? 'Empty the tip jar' : 'Free coins', B.summary.tipReady ? 'tip' : 'go', B.summary.tipReady ? null : 'rewards:today', 'cs-btn--big') : best !== v ? btn('Go to floor ' + (best.i + 1), 'floor', best.id, 'cs-btn--big') : '') + '</div>';
+    return '<p class="cs-facts">' + (fresh ? '<span>First win today pays double: <b>' + commas(v.xp * 2) + ' XP</b></span>' : '<span>A win here is worth <b>' + commas(v.xp) + ' XP</b></span>') + '<span>' + v.clock + ' seconds a shot</span>' + (online() ? '<span>' + (n ? plural(n, 'person', 'people') + ' on this floor' : 'Nobody on this floor yet') + '</span>' : '') + '</p>' +
+      '<div class="cs-go">' + gameSwitch(S.game, 'game') + act + '<button class="cs-all" data-a="building">' + ui('floors', 24) + '<span>All floors</span></button></div>';
   }
   function clockFace() { var d = new Date(), m = d.getMinutes(), h = d.getHours() % 12 + m / 60; return '<svg class="cs-clock" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="cs-clock__rim"/><circle cx="50" cy="50" r="40" class="cs-clock__face"/>' + map([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], function (i) { return '<line x1="50" y1="' + (i % 3 ? 15 : 13) + '" x2="50" y2="' + (i % 3 ? 19 : 22) + '" transform="rotate(' + i * 30 + ' 50 50)" class="cs-clock__tick"/>'; }) + '<line x1="50" y1="54" x2="50" y2="29" transform="rotate(' + (h * 30).toFixed(1) + ' 50 50)" class="cs-clock__h"/><line x1="50" y1="56" x2="50" y2="18" transform="rotate(' + m * 6 + ' 50 50)" class="cs-clock__m"/><circle cx="50" cy="50" r="3.5" class="cs-clock__pin"/></svg>'; }
   function punchState() { var d = B.profile.daily, t = Date.now(), done = d.last === C.dayKey(t), run = done || d.last === C.dayKey(t - 864e5) ? d.streak : 0; return { done: done, streak: run, punched: done ? (run - 1) % 7 + 1 : run % 7, next: done ? run % 7 : run % 7 }; }
   function missionView(m, i, small) {
     var M = E.MISSION[m.id], r = E.missionReward(m.id, level()), ready = !m.done && m.n >= M.goal;
-    return '<li class="cs-note cs-note--' + (i % 3) + (m.done ? ' is-done' : ready ? ' is-ready' : '') + '"><b>' + esc(M.text) + '</b>' + (m.done ? '<span class="cs-note__s">Collected</span>' : ready ? busyBtn('Collect', 'Wait', 'mission' + i, 'mission', i, 'cs-btn--ink') : '<span class="cs-note__s">' + m.n + ' of ' + M.goal + '</span>' + bar(m.n / M.goal, 'cs-bar--ink')) + (small || m.done ? '' : '<span class="cs-note__r">' + coins(r.coins, 16) + (r.gems ? gems(r.gems, 16) : '') + '<span class="cs-amt">' + commas(r.xp) + ' XP</span></span>') + '</li>';
+    return '<li class="cs-note' + (m.done ? ' is-done' : ready ? ' is-ready' : '') + '"><b>' + esc(M.text) + '</b>' + (m.done ? '<span class="cs-note__s">' + ui('check', 16) + 'Collected</span>' : ready ? busyBtn('Collect', 'Wait', 'mission' + i, 'mission', i, 'cs-btn--sm cs-btn--go') : '<span class="cs-note__s">' + m.n + ' of ' + M.goal + '</span>' + bar(m.n / M.goal)) + (small || m.done ? '' : '<span class="cs-note__r">' + coins(r.coins, 16) + (r.gems ? gems(r.gems, 16) : '') + '<span class="cs-amt">' + commas(r.xp) + ' XP</span></span>') + '</li>';
+  }
+  function tile(tone, a, v, art, title, text, on) { return '<button class="cs-tile is-' + tone + (on ? ' is-hot' : '') + '" data-a="' + a + '"' + (v ? ' data-v="' + v + '"' : '') + '><span class="cs-tile__art" aria-hidden="true">' + art + '</span><b>' + title + '</b><small>' + text + '</small></button>'; }
+  // whatever is free and ready right now, one thing after the other
+  function freeTile() {
+    var ps = punchState(), s = B.summary, r = E.dailyReward(ps.next, level());
+    if (!ps.done) return tile('sun', 'daily', null, ic('punchcard', 54), 'Punch in', 'Day ' + (ps.next + 1) + ': ' + E.fmt(r.coins) + ' coins', true);
+    if (s.wheelFree) return tile('sun', 'go', 'rewards:today', ic('wheel', 54), 'Free spin', 'One a day on the wheel', true);
+    if (s.tipReady && !(B.profile.coins < E.BAIL.below)) return tile('sun', 'tip', null, ic('coin', 54), 'Tip jar', 'Full: ' + E.fmt(E.tipJar(level())) + ' coins', true);
+    return tile('sun', 'go', 'rewards:today', ic('punchcard', 54), 'Free stuff', 'Next stamp in ' + until(nextDay()));
   }
   function wall() {
-    var ps = punchState(), s = B.summary, r = E.dailyReward(ps.next, level());
-    return '<aside class="cs-wall" aria-label="Around the lobby"><section class="cs-punchbox">' + clockFace() + '<div><h2>' + (ps.done ? 'Punched in' : 'Day ' + (ps.next + 1) + ' of 7') + '</h2><p>' + (ps.done ? 'Next stamp in ' + until(nextDay()) : 'Today is worth ' + E.fmt(r.coins) + ' coins') + '</p></div>' + (ps.done ? '<button class="cs-btn cs-btn--quiet" data-a="go" data-v="rewards:today">Card</button>' : busyBtn('Punch in', 'Wait', 'daily', 'daily')) + '</section>' +
-      '<section class="cs-cork" aria-labelledby="miss-h"><h2 id="miss-h">Today\'s missions</h2><ul>' + map(B.profile.missions.list, function (m, i) { return missionView(m, i, true); }) + '</ul></section>' +
-      '<section class="cs-signs" aria-label="More ways to play"><button data-a="tourneys">' + ic('trophy', 30) + '<span><b>Tournaments</b><small>' + (S.tourney && S.tourney.state === 'waiting' ? 'You are signed up' : 'Eight players, one trophy') + '</small></span>' + ui('right') + '</button><button data-a="playFriend">' + ic('friends', 30) + '<span><b>Play a friend</b><small>' + (S.room ? 'Room ' + esc(S.room.code) + ' is open' : 'Invite someone or share a code') + '</small></span>' + ui('right') + '</button><button data-a="free">' + ic('cue', 30) + '<span><b>Free play</b><small>Practice, computer or two players</small></span>' + ui('right') + '</button></section>' + (s.tipReady && !(B.profile.coins < E.BAIL.below) ? '<button class="cs-tipnudge" data-a="tip">' + ic('coin', 24) + '<span>The tip jar is full. Take ' + E.fmt(E.tipJar(level())) + ' coins.</span></button>' : '') + '</aside>';
+    var me = avatar(B.profile.equip.avatar), pal = avatar(B.profile.equip.avatar === 'p6' ? 'p8' : 'p6');
+    return '<aside class="cs-wall" aria-label="More ways to play"><div class="cs-tiles">' + tile('violet', 'tourneys', null, ic('trophy', 54), 'Tournaments', S.tourney && S.tourney.state === 'waiting' ? 'You are signed up' : 'Eight players, one trophy') +
+      tile('aqua', 'playFriend', null, '<span class="cs-duo">' + pal + me + '</span>', 'Play a friend', S.room ? 'Room ' + esc(S.room.code) + ' is open' : 'Invite, or share a code') + tile('lime', 'free', null, '<span class="cs-duo is-balls">' + ballIc(9) + ballIc(8) + '</span>', 'Free play', 'Practice, computer, two players') + freeTile() + '</div>' +
+      '<section class="cs-miss" aria-labelledby="miss-h"><h2 id="miss-h">Missions today</h2><ul>' + map(B.profile.missions.list, function (m, i) { return missionView(m, i, true); }) + '</ul></section></aside>';
   }
   function nextDay() { var d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); }
-  function homeView() { return '<div class="cs-home">' + liftPanel() + plate() + wall() + '</div>'; }
+  function homeView() { return '<div class="cs-home"><h1 class="cs-sr">Pick a floor and play</h1><div class="cs-floor">' + deck() + goRow() + '</div>' + wall() + '</div>'; }
 
   /* the whole building in cross-section: every floor, top to bottom */
   function buildingDlg() {
@@ -385,9 +398,9 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   function mmCard(o) { return '<div class="cs-vs__card' + (o.unknown ? ' is-unknown' : '') + '">' + (o.unknown ? '<span class="cs-av" aria-hidden="true">' + ui('user', 44) + '</span>' : avatar(o.avatar)) + '<b>' + esc(o.name) + '</b>' + (o.bot ? houseTag() : '') + '<small>' + esc(o.sub) + '</small></div>'; }
   function doorsView() {
     var m = S.mm; if (!m) return ''; var v = E.VENUE[m.venue] || E.VENUES[0], late = !m.found && m.mode === 'queue' && Date.now() - m.at >= 15000, foe = m.found, p = B.profile, L = B.summary.level;
-    return '<div class="cs-doors" role="dialog" aria-modal="true" aria-labelledby="mm-h" tabindex="-1"><div class="cs-doors__l" aria-hidden="true"></div><div class="cs-doors__r" aria-hidden="true"></div><div class="cs-doors__in"><p class="cs-doors__dial" aria-hidden="true">' + ui('up', 18) + '<b>' + (v.i + 1) + '</b></p><h2 id="mm-h">' + (foe ? (foe.bot ? 'A house player is waiting' : 'Opponent found') : online() && B.conn !== 'open' ? 'Getting back in touch' : m.mode === 'queue' ? 'Finding an opponent' : 'Going up') + '</h2><p class="cs-doors__v">' + esc(v.name) + ', ' + gameName(m.game) + (m.friendly ? ', friendly' : ', ' + E.fmt(v.stake) + ' coins a seat') + '</p>' +
+    return '<div class="cs-doors' + (foe ? ' is-found' : '') + '" role="dialog" aria-modal="true" aria-labelledby="mm-h" tabindex="-1"><div class="cs-doors__l" aria-hidden="true"></div><div class="cs-doors__r" aria-hidden="true"></div><div class="cs-doors__in"><p class="cs-doors__dial" aria-hidden="true">Floor ' + (v.i + 1) + '</p><h2 id="mm-h">' + (foe ? (foe.bot ? 'A house player is waiting' : 'Opponent found') : online() && B.conn !== 'open' ? 'Getting back in touch' : m.mode === 'queue' ? 'Finding an opponent' : 'Going up') + '</h2><p class="cs-doors__v">' + esc(v.name) + ', ' + gameName(m.game) + (m.friendly ? ', friendly' : ', ' + E.fmt(v.stake) + ' coins a seat') + '</p>' +
       '<div class="cs-vs">' + mmCard({ name: B.user.name, avatar: p.equip.avatar, sub: 'Level ' + L.level + ', ' + L.title }) + '<span class="cs-vs__v" aria-hidden="true">' + (foe ? 'vs' : '<span class="cs-wait__lift"><i></i><i></i><i></i></span>') + '</span>' + mmCard(foe ? { name: foe.name, avatar: foe.avatar, bot: foe.bot, sub: 'Level ' + foe.level + ', ' + foe.title } : { unknown: true, name: m.mode === 'queue' ? 'Who will it be?' : 'House player', sub: m.mode === 'queue' ? 'Looking for someone near your rating' : 'Chalking up' }) + '</div>' +
-      (foe ? '' : m.mode === 'queue' ? '<p class="cs-doors__time" role="timer" aria-live="off">Searching for <b data-since="' + m.at + '">0:00</b></p><div class="cs-doors__act' + (late ? ' is-late' : '') + '">' + (late ? '<p role="status">It is quiet on this floor. A house player is free to play now for the same coins.</p>' : '') + btn('Play a house player now', 'houseNow', null, late ? 'cs-btn--big' : 'cs-btn--quiet') + btn('Cancel', 'mmCancel', null, 'cs-btn--quiet') + '</div><p class="cs-doors__tip">' + esc(TIPS[m.tip]) + '</p>' : '') + '</div></div>';
+      (foe ? (m.friendly ? '' : '<p class="cs-doors__pot">Winner takes ' + coins(v.pot, 26) + '</p>') : m.mode === 'queue' ? '<p class="cs-doors__time" role="timer" aria-live="off">Searching for <b data-since="' + m.at + '">0:00</b></p><div class="cs-doors__act' + (late ? ' is-late' : '') + '">' + (late ? '<p role="status">It is quiet on this floor. A house player is free to play now for the same coins.</p>' : '') + btn('Play a house player now', 'houseNow', null, late ? 'cs-btn--big' : 'cs-btn--quiet') + btn('Cancel', 'mmCancel', null, 'cs-btn--quiet') + '</div><p class="cs-doors__tip">' + esc(TIPS[m.tip]) + '</p>' : '') + '</div></div>';
   }
   function renderDoors() { morph(doors, doorsView()); root.inert = dlgs.length > 0 || !!S.mm; }
   function mmOpen(mode, venueId, game, friendly) { S.mm = { mode: mode, venue: venueId, game: game, friendly: friendly, at: Date.now(), tip: Math.floor(Math.random() * TIPS.length), late: false }; doors.className = 'is-shut'; renderDoors(); sfx('door'); var d = $('.cs-doors', doors); if (d) d.focus({ preventScroll: true }); }
@@ -556,7 +569,7 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
     var t = S.pf, v = { stats: statsView, road: roadView, history: historyView, account: accountView }[t] || statsView; return '<div class="cs-page cs-profile">' + idCard() + '<div class="cs-profile__main">' + tabs([['stats', 'Record'], ['road', 'Level road'], ['history', 'Matches'], ['account', 'Account']], t, 'pfTab', 'Your badge') + v() + '</div></div>';
   }
   function statsView() {
-    var s = B.profile.stats, top = E.VENUES.slice().sort(function (a, b) { return (B.profile.venueWins[b.id] || 0) - (B.profile.venueWins[a.id] || 0); }).filter(function (v) { return B.profile.venueWins[v.id]; }).slice(0, 5); return '<div class="cs-record"><dl class="cs-figs cs-figs--big">' + figs([['Matches', commas(s.played)], ['Wins', commas(s.wins)], ['Win rate', s.played ? Math.round(s.wins / s.played * 100) + '%' : 'None yet'], ['Best rating', commas(s.bestRating)]]) + '</dl><dl class="cs-figs">' + figs([['Win streak now', commas(s.streak)], ['Best streak', commas(s.bestStreak)], ['Balls potted', commas(s.pots)], ['Best run', commas(s.bestRun)], ['Bank shots', commas(s.banks)], ['Combos', commas(s.combos)], ['Potted on the break', commas(s.breakPots)], ['9-ball wins', commas(s.nineWins)], ['Nines on the break', commas(s.breakNines)], ['Clean wins', commas(s.cleanWins)], ['Fouls', commas(s.fouls)], ['Left early', commas(s.quits)], ['Trophies', commas(s.tourneyWins)], ['Biggest win', E.fmt(s.biggestWin)], ['Coins won', E.fmt(s.coinsWon)], ['Losses', commas(s.losses)]]) + '</dl>' +
+    var s = B.profile.stats, top = E.VENUES.slice().sort(function (a, b) { return (B.profile.venueWins[b.id] || 0) - (B.profile.venueWins[a.id] || 0); }).filter(function (v) { return B.profile.venueWins[v.id]; }).slice(0, 5); return '<div class="cs-record"><dl class="cs-figs cs-figs--big">' + figs([['Matches', commas(s.played)], ['Wins', commas(s.wins)], ['Win rate', s.played ? Math.round(s.wins / s.played * 100) + '%' : '0%'], ['Best rating', commas(s.bestRating)]]) + '</dl><dl class="cs-figs">' + figs([['Win streak now', commas(s.streak)], ['Best streak', commas(s.bestStreak)], ['Balls potted', commas(s.pots)], ['Best run', commas(s.bestRun)], ['Bank shots', commas(s.banks)], ['Combos', commas(s.combos)], ['Potted on the break', commas(s.breakPots)], ['9-ball wins', commas(s.nineWins)], ['Nines on the break', commas(s.breakNines)], ['Clean wins', commas(s.cleanWins)], ['Fouls', commas(s.fouls)], ['Left early', commas(s.quits)], ['Trophies', commas(s.tourneyWins)], ['Biggest win', E.fmt(s.biggestWin)], ['Coins won', E.fmt(s.coinsWon)], ['Losses', commas(s.losses)]]) + '</dl>' +
       '<section class="cs-floorsrec"><h2>Best floors</h2>' + (top.length ? '<ul>' + map(top, function (v) { var w = B.profile.venueWins[v.id]; return '<li><span>' + esc(v.name) + '</span>' + bar(Math.min(1, w / 25)) + '<b>' + plural(w, 'win') + '</b></li>'; }) + '</ul>' : '<p class="cs-quiet">Win a match and the floor you won it on is listed here. 25 wins on a floor makes its room yours.</p>') + '</section></div>';
   }
   function roadView() {
@@ -581,8 +594,8 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   /* ================================================================== settings and the how-it-works explainer */
   function screenIs() { var U = window.CornerPocketUI; return U && U.screenMode ? U.screenMode() : 'can'; }
   function settingsDlg() {
-    var snd = soundOn(), sys = !!(mq && mq.matches); return { title: 'Settings', html: '<div class="cs-set"><div><div><h3 id="set-s">Sound</h3><p>Cue, balls, pockets and the lift bell.</p></div><button role="switch" class="cs-sw" aria-checked="' + snd + '" aria-labelledby="set-s" data-a="sound"><i></i></button></div>' +
-      '<div><div><h3 id="set-m">Reduce motion</h3><p>' + (sys ? 'Your device already asks for less motion, so animations are off.' : 'Turns off lift travel, wheel spins and moving scenery.') + '</p></div><button role="switch" class="cs-sw" aria-checked="' + calm() + '" aria-labelledby="set-m" data-a="motion"' + (sys ? ' disabled' : '') + '><i></i></button></div>' +
+    var snd = soundOn(), sys = !!(mq && mq.matches); return { title: 'Settings', html: '<div class="cs-set"><div><div><h3 id="set-s">Sound</h3><p>Cue, balls, pockets and the bell.</p></div><button role="switch" class="cs-sw" aria-checked="' + snd + '" aria-labelledby="set-s" data-a="sound"><i></i></button></div>' +
+      '<div><div><h3 id="set-m">Reduce motion</h3><p>' + (sys ? 'Your device already asks for less motion, so animations are off.' : 'Turns off sliding cards, wheel spins and moving scenery.') + '</p></div><button role="switch" class="cs-sw" aria-checked="' + calm() + '" aria-labelledby="set-m" data-a="motion"' + (sys ? ' disabled' : '') + '><i></i></button></div>' +
       (screenIs() === 'app' ? '' : '<div><div><h3>Full screen</h3><p>Hides the browser around the table.</p></div>' + btn(screenIs() === 'full' ? 'Leave full screen' : screenIs() === 'no' ? 'Show me how' : 'Go full screen', 'full', null, 'cs-btn--quiet') + '</div>') + '<div><div><h3>Levels and XP</h3><p>What moves your level, rating and league.</p></div>' + btn('How it works', 'explain', null, 'cs-btn--quiet') + '</div><div><div><h3>Guide and rules</h3><p>Controls, 8-ball and 9-ball rules, privacy.</p></div><a class="cs-btn cs-btn--quiet" href="guide.html">Open the guide</a></div><div><div><h3>Breakroom Arcade</h3><p>Back to the other games.</p></div><a class="cs-btn cs-btn--quiet" href="../../index.html">Leave the building</a></div></div>' };
   }
   function explainDlg() {
@@ -672,7 +685,7 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   }
   function leaguePop(e) { var a = E.LEAGUES[e.from], b = E.LEAGUES[e.to], up = e.to > e.from, dn = e.to < e.from; return { title: 'Monday\'s post', html: '<div class="cs-lgpop">' + leagueIc(e.to, 120) + '<p><b>' + (up ? 'Moved up to ' + b.name : dn ? 'Dropped to ' + b.name : 'Staying in ' + b.name) + '</b>You scored ' + commas(e.points) + ' points in ' + a.name + ' last week.</p><div class="cs-up__pay">' + coins(e.coins, 26) + gems(e.gems, 26) + '</div></div>', foot: btn('Thanks', 'dlgClose', 'pop') }; }
   // paper dots from the punch, for the good moments
-  function chads(host) { if (!host || calm()) return; var w = doc.createElement('div'), h = ''; w.className = 'cs-chads'; w.setAttribute('aria-hidden', 'true'); for (var i = 0; i < 46; i++) h += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * 0.5).toFixed(2) + 's;--t:' + (1.5 + Math.random() * 1.4).toFixed(2) + 's;--r:' + Math.round(Math.random() * 720 - 360) + 'deg;--s:' + (5 + Math.random() * 7).toFixed(1) + 'px;--c:' + ['#f8e2a8', '#e8c57c', '#52e2c6', '#f4efe2'][i % 4] + '"></i>'; w.innerHTML = h; (host.parentNode || host).appendChild(w); setTimeout(function () { w.remove(); }, 3600); }
+  function chads(host) { if (!host || calm()) return; var w = doc.createElement('div'), h = ''; w.className = 'cs-chads'; w.setAttribute('aria-hidden', 'true'); for (var i = 0; i < 46; i++) h += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * 0.5).toFixed(2) + 's;--t:' + (1.5 + Math.random() * 1.4).toFixed(2) + 's;--r:' + Math.round(Math.random() * 720 - 360) + 'deg;--s:' + (5 + Math.random() * 7).toFixed(1) + 'px;--c:' + ['#ffd15c', '#ff5e4d', '#ee2a7b', '#45f0d3', '#1592ff', '#ffffff'][i % 6] + '"></i>'; w.innerHTML = h; (host.parentNode || host).appendChild(w); setTimeout(function () { w.remove(); }, 3600); }
 
   /* crate opening */
   function crateDlg() {
@@ -697,13 +710,20 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
   function renderNow() {
     if (screen() === 'match') return; if (!S.ready) { body.setAttribute('data-tab', 'load'); body.setAttribute('data-screen', 'auth'); morph(root, loadView()); return; }
     var out = !B.mode || !B.profile || !B.summary; body.setAttribute('data-tab', out ? 'auth' : S.tab);
-    if (out) { if (screen() !== 'auth') body.setAttribute('data-screen', 'auth'); morph(root, authView()); paintRoom('break-room', 0); }
+    if (out) { V.up('auth', true); if (screen() !== 'auth') body.setAttribute('data-screen', 'auth'); morph(root, authView()); paintRoom('break-room', 0); }
     else {
-      if (screen() !== 'home') body.setAttribute('data-screen', 'home');
+      V.up('auth', false); turnHint(); if (screen() !== 'home') body.setAttribute('data-screen', 'home');
       morph(root, topBar() + netBar() + '<main class="cs-main" id="cs-main" tabindex="-1" data-key="main-' + S.tab + '">' + VIEWS[S.tab]() + '</main>' + nav());
-      var eq = B.profile.equip.room, id = S.tab !== 'home' && eq !== 'venue' && has(E.VENUE, eq) ? eq : venue().id; paintRoom(id, 0, S.lift || 0); S.lift = 0; walletSync(); if (S.tab === 'home') centreLift(); else centreTab();
+      var eq = B.profile.equip.room, id = S.tab !== 'home' && eq !== 'venue' && has(E.VENUE, eq) ? eq : venue().id; clearTimeout(roomT); if (S.tab === 'home' && room.id && room.id !== id && !room.dim) roomT = setTimeout(function late() { if (S.tab !== 'home' || screen() !== 'home') return; if (moving()) { roomT = setTimeout(late, 200); return; } paintRoom(venue().id, 0); }, 700); else paintRoom(id, 0); walletSync(); if (S.tab !== 'home') centreTab();
     }
     hydrate(root); if (dlgs.length) renderLayer(); if (S.mm) renderDoors(); else root.inert = dlgs.length > 0;
+  }
+  var roomT = 0;   // the backdrop follows once the cards have stopped moving
+  // the first few times the page swings round, say why
+  function turnHint() {
+    if (!V.side || S.turned || (prefs.turns || 0) > 2) return; S.turned = true; prefs.turns = (prefs.turns || 0) + 1; savePrefs();
+    var n = doc.createElement('div'), gone = function () { n.classList.add('is-off'); setTimeout(function () { n.remove(); }, 260); }; n.className = 'cs-turn'; n.setAttribute('role', 'status'); n.innerHTML = '<div><i aria-hidden="true"></i><b>Turn your phone sideways</b></div>'; body.appendChild(n);
+    n.addEventListener('click', gone); V.on(function () { if (!V.side && n.isConnected) n.remove(); }); setTimeout(gone, 2600);
   }
   // only once a working connection has been gone for more than a moment
   function netBar() { return online() && S.lostAt && Date.now() - S.lostAt > 1500 ? '<p class="cs-netbar" role="status">' + (navigator.onLine === false ? 'You are offline. The club will reconnect when your internet is back.' : 'The line to the club has dropped. Trying again.') + '</p>' : ''; }
@@ -715,13 +735,12 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
     renderNow(); if (moved) { var m = $('#cs-main'); if (m) m.scrollTop = 0; } if (tab === 'store' && p[2]) centre($('.cs-slot[aria-pressed="true"]', root), $('#cs-main')); centreSeason(); setTimeout(pumpPops, 450); drawCalls();
   }
   // scroll one container only: scrollIntoView would also move the page behind it
-  function centre(el, box) { if (el && box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - el.offsetHeight) / 2; }
-  // on a phone the lift buttons are a strip: keep the chosen floor in view
-  function centreLift() { var l = $('.cs-lift__keys', root); if (!l || l.scrollWidth <= l.clientWidth || l._at === S.venue) return; var k = $('[aria-checked="true"]', l); if (!k) return; var first = !l._at; l._at = S.venue; var x = k.offsetLeft - l.offsetLeft - (l.clientWidth - k.offsetWidth) / 2; if (first || calm()) l.scrollLeft = x; else l.scrollTo({ left: x, behavior: 'smooth' }); }
-  // the same for a strip of tabs too long for the screen
+  function centre(el, box) { if (el && box) box.scrollTop += V.rect(el).top - V.rect(box).top - (box.clientHeight - el.offsetHeight) / 2; }
+  // a strip of tabs too long for the screen: keep the open one in view
   function centreTab() { var l = $('.cs-tabs', root), t = l && $('[aria-selected="true"]', l); if (!t || l.scrollWidth <= l.clientWidth || l._at === t.id) return; l._at = t.id; l.scrollLeft = t.offsetLeft - l.offsetLeft - (l.clientWidth - t.offsetWidth) / 2; }
   function centreSeason() { var l = $('.cs-lan', root); if (l && !l._c) { l._c = 1; var n = $('.is-ready', l) || $all('.cs-lan__tag', l)[Math.max(0, B.summary.seasonTier - 1)]; if (n) l.scrollLeft = n.offsetLeft - l.clientWidth / 2 + 60; } }
   function enterMatch(id) {
+    V.up('auth', false); clearTimeout(roomT);
     while (dlgs.length) { var d = dlgs.pop(); if (d.id === 'pop') { /* dismissed: its rewards are already in the profile */ } } renderLayer(); body.setAttribute('data-screen', 'match'); root.hidden = true; root.inert = false; if (app) app.hidden = false; drawCalls(); paintRoom(has(E.VENUE, id) ? id : S.venue || 'break-room', 1);
   }
   function find(id, game) { if (has(E.VENUE, id)) S.venue = id; if (game === '8ball' || game === '9ball') { S.game = prefs.game = game; savePrefs(); } show('home'); play(); }
@@ -753,7 +772,27 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
     act('crate', { kind: kind }, 'crate', { later: true }).then(function (r) { if (!r.ok) { S.hold = false; closeDlg('cratebox'); return; } wait(calm() ? 0 : 900).then(function () { if (!S.crate || !isOpen('cratebox')) { S.hold = false; walletSync(); return; } S.crate.loot = r.loot; S.crateEv = r.events; S.hold = false; sfx('crate'); renderLayer(); walletSync(); var it = r.loot.item && E.ITEMS[r.loot.item.type][r.loot.item.id]; if (it && (it.rarity === 'epic' || it.rarity === 'legendary')) chads($('[data-key="dlg-cratebox"] .cs-dlg__box', layer)); var b = $('[data-key="dlg-cratebox"] .cs-dlg__foot .cs-btn:last-child', layer); if (b) b.focus({ preventScroll: true }); }); });
   }
   function toAuth(which) { S.auth = which; S.leaving = true; B.logout(); }
-  function pickFloor(id) { var v = E.VENUE[id], c = venue(); if (!v || v === c) return; S.lift = v.i > c.i ? 1 : -1; S.venue = id; sfx('key'); render(); }
+  function pickFloor(id) { var v = E.VENUE[id], c = venue(); if (!v || v === c) return; still = performance.now() + 480; S.venue = id; sfx('key'); render(); }
+
+  /* flicking through the floor cards */
+  var flick = null, swallow = 0;
+  doc.addEventListener('pointerdown', function (e) {
+    var d = e.target.closest ? e.target.closest('.cs-deck__row') : null; if (!d || e.pointerType === 'mouse' && e.button) return;
+    var p = V.pt(e), c = $('[aria-checked="true"]', d); flick = { el: d, id: e.pointerId, x: p.x, lx: p.x, t: performance.now(), v: 0, step: (c ? c.offsetWidth : 240) * 0.74, on: false, cards: $all('.cs-fcard:not(.is-out)', d).map(function (n) { return { n: n, o: Number(n.style.getPropertyValue('--o')) }; }) };
+  });
+  doc.addEventListener('pointermove', function (e) {
+    var f = flick; if (!f || e.pointerId !== f.id) return; var x = V.pt(e).x, t = performance.now(), i = venue().i, d = (x - f.x) / f.step;
+    if (!f.on) { if (Math.abs(x - f.x) < 8) return; f.on = true; f.el.classList.add('is-drag'); try { f.el.setPointerCapture(f.id); } catch (er) { /* the finger has gone */ } }
+    f.v = f.v * 0.6 + (x - f.lx) / Math.max(1, t - f.t) * 0.4; f.lx = x; f.t = t; if (i + -d < 0 || i - d > E.VENUES.length - 1) d *= 0.35; f.d = d; slideTo(f, d);
+  });
+  // straight onto the few cards in view: a shared CSS variable would restyle the whole row for every pixel
+  function slideTo(f, d) { f.cards.forEach(function (c) { if (d === null) { c.n.style.transform = ''; return; } var x = c.o + d; c.n.style.transform = 'translate3d(' + (x * f.step).toFixed(1) + 'px,0,0) scale(' + (1 - 0.17 * Math.abs(x)).toFixed(4) + ')'; }); }
+  function flickEnd(e) {
+    var f = flick; if (!f || e.pointerId !== f.id) return; flick = null; if (!f.on) return; swallow = performance.now(); f.el.classList.remove('is-drag'); slideTo(f, null);
+    if (e.type === 'pointercancel') return; var still = performance.now() - f.t > 90, n = Math.round(-f.d - (still ? 0 : clamp(f.v * 150 / f.step, -2, 2))), to = E.VENUES[clamp(venue().i + n, 0, E.VENUES.length - 1)]; pickFloor(to.id);
+  }
+  doc.addEventListener('pointerup', flickEnd); doc.addEventListener('pointercancel', flickEnd);
+  doc.addEventListener('click', function (e) { if (performance.now() - swallow < 60 && e.target.closest && e.target.closest('.cs-deck')) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   var ACT = {
     dlgClose: function (v) { if (v) { if (v === 'friend' && S.out) ACT.outCancel(); closeDlg(v); } }, confirmYes: function () { var f = S.onYes; S.onYes = null; closeDlg('confirm'); if (f) f(); },
@@ -766,7 +805,7 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
     floor: function (v) { pickFloor(v); }, floorStep: function (v) { var n = E.VENUES[venue().i + Number(v)]; if (n) pickFloor(n.id); }, floorPick: function (v) { closeDlg('building'); pickFloor(v); }, building: function () { openDlg('building', buildingDlg, { cls: 'building' }); var h = $('.cs-building .is-here', layer); if (h) centre(h, h.closest('.cs-dlg__body')); },
     game: function (v) { S.game = prefs.game = v; savePrefs(); render(); if (isOpen('free')) renderLayer(); }, play: play, houseNow: function () { var m = S.mm; if (!m) return; m.mode = 'house'; m.leaving = true; B.cancelQueue(); m.leaving = false; renderDoors(); B.house(m.venue, m.game); }, mmCancel: function () { if (S.mm && S.mm.mode === 'queue') B.cancelQueue(); mmClose(); },
     free: function () { openDlg('free', freeDlg, { cls: 'small' }); }, freeGo: function (v) { var f = FREE[Number(v)], U = window.CornerPocketUI; closeDlg('free', true); if (U && typeof U.startLocal === 'function') U.startLocal({ mode: f[0], game: S.game, difficulty: f[1] || undefined }); else toast('The table is not ready yet. Reload the page and try again.', 'bad'); },
-    storeTab: function (v) { S.store.type = v; S.store.id = null; render(); }, storeShow: function (v) { S.store.show = v; render(); }, item: function (v) { S.store.id = v; sfx('key'); render(); if (window.matchMedia('(max-width: 899px)').matches) openDlg('item', function () { return { title: S.store.type === 'coins' ? 'Store' : TYPES.filter(function (t) { return t[0] === S.store.type; })[0][1], html: '<div class="cs-window">' + detail(S.store.type, storeSel()) + '</div>' }; }, { cls: 'item' }); },
+    storeTab: function (v) { S.store.type = v; S.store.id = null; render(); }, storeShow: function (v) { S.store.show = v; render(); }, item: function (v) { S.store.id = v; sfx('key'); render(); var w = $('.cs-shop > .cs-window', root); if (!w || !w.offsetParent) openDlg('item', function () { return { title: S.store.type === 'coins' ? 'Store' : TYPES.filter(function (t) { return t[0] === S.store.type; })[0][1], html: '<div class="cs-window">' + detail(S.store.type, storeSel()) + '</div>' }; }, { cls: 'item' }); },
     buy: function (id) {
       var t = S.store.type, it = E.ITEMS[t][id], st = itemState(t, it), p = B.profile; if (!st.afford) return toast(st.gem ? 'You need ' + E.fmt(st.price - p.gems) + ' more gems for that.' : 'You need ' + E.fmt(st.price - p.coins) + ' more coins for that.', 'bad');
       var have = st.gem ? p.gems : p.coins; if (st.price < have * 0.25 && !(st.gem && st.price >= 100)) return doBuy(id);
@@ -815,7 +854,7 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
     if (k === 'Escape') { if (S.mm) { if (!S.mm.found) ACT.mmCancel(); } else if (dlgs.length) { var d = dlgs[dlgs.length - 1]; if (!d.o.firm) ACT.dlgClose(d.id); } else return; e.preventDefault(); return; }
     if (k === 'Tab') { var box = S.mm ? $('.cs-doors', doors) : dlgs.length ? $all('.cs-dlg__box', layer).pop() : null; if (!box) return; var f = $all('button,[href],input,select,summary,[tabindex="0"]', box).filter(function (n) { return !n.disabled && !n.hidden && n.tabIndex >= 0 && n.offsetParent; }), a = doc.activeElement; if (!f.length) { e.preventDefault(); return; } if (!box.contains(a) && !calls.contains(a)) { e.preventDefault(); f[0].focus(); } else if (e.shiftKey && (a === f[0] || a === box)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } return; }
     var g = t.closest ? t.closest('[role="radiogroup"],[role="tablist"]') : null, step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[k]; if (!g || (!step && k !== 'Home' && k !== 'End') || !t.matches('[role="radio"],[role="tab"]')) return; e.preventDefault();
-    var lift = g.classList.contains('cs-lift__keys'); if (lift && (k === 'ArrowUp' || k === 'ArrowDown')) step = k === 'ArrowUp' ? 2 : -2; if (lift && $('.cs-lift', root) && window.matchMedia('(max-width: 899px)').matches) step = step > 0 ? 1 : -1;
+    var lift = g.classList.contains('cs-deck__row'); if (lift && (k === 'ArrowUp' || k === 'ArrowDown')) step = k === 'ArrowUp' ? 1 : -1;
     var items = $all('[role="radio"],[role="tab"]', g).filter(function (n) { return !n.disabled; }), i = items.indexOf(t), n = k === 'Home' ? 0 : k === 'End' ? items.length - 1 : lift ? clamp(i + step, 0, items.length - 1) : (i + step + items.length) % items.length, next = items[n]; if (!next || next === t) return; next.focus(); next.click(); setTimeout(function () { if (next.isConnected) next.focus(); }, 0);
   });
 
@@ -846,7 +885,7 @@ var U = window.CornerPocketUI; try { if (U && U.game && typeof U.game.setSound =
     lastMatch = m; toasts.innerHTML = ''; S.out = null; S.room = null; S.asks = []; if (m.resumed) { S.mm = null; doors.className = ''; renderDoors(); return; }
     var foe = m.players[1 - m.seat]; if (!S.mm) { S.mm = { mode: 'house', venue: m.venue, game: m.game, at: Date.now(), tip: 0 }; doors.className = 'is-shut is-now'; } S.mm.friendly = m.friendly; S.mm.found = foe; renderDoors(); sfx('ding');
     // setting the table takes a moment the first time; count it towards the time the doors stay shut
-    setTimeout(function () { sfx('door'); mmClose(); }, clamp((calm() ? 700 : 1300) - (performance.now() - (S.matchAt || performance.now())), 450, 1300));
+    setTimeout(function () { sfx('door'); mmClose(); }, clamp((m.wait > 1.5 ? 2100 : 1300) - (performance.now() - (S.matchAt || performance.now())), 700, 2100));
   });
   B.on('matchEnd', function (m) {
     if (m.result && m.result.free && S.tourney && lastMatch && m.result.winner !== lastMatch.seat) S.tourney.lost = true;

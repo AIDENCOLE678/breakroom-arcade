@@ -30,7 +30,10 @@
     return { t: 'matchStart', id: this.id, seat: seat, resumed: !!resumed, game: this.match.game, venue: this.venue.id, friendly: !!this.o.friendly, free: !!this.o.free, label: this.o.label || null,
       players: [this._pub(0), this._pub(1)], state: this.match.view(), clock: this.clockFor(this.match.turn), left: Math.max(0, Math.min(this.clockFor(this.match.turn), (this.deadline - LAG - t) / 1000)), wait: Math.max(0, (this.playFrom - t) / 1000) };
   };
-  H.start = function () { var intro = this.o.fast ? 0 : 3200; this._openTurn(intro); this._send(0, this.startMsg(0)); this._send(1, this.startMsg(1)); return this; };
+  H.start = function () {
+    // a house player never turns up wearing your face
+    var p = this.players, b = p[1].bot ? 1 : p[0].bot ? 0 : -1; if (b >= 0 && p[0].avatar === p[1].avatar) p[b] = Object.assign({}, p[b], { avatar: 'p' + (Number(String(p[b].avatar).slice(1)) + 7) % 23 });
+    var intro = this.o.fast ? 0 : 3200; this._openTurn(intro); this._send(0, this.startMsg(0)); this._send(1, this.startMsg(1)); return this; };
   // the turn opens once both screens have finished playing the last shot
   H._openTurn = function (delay) {
     var seat = this.match.turn, t = now(); this.playFrom = t + delay; this.deadline = this.playFrom + this.clockFor(seat) * 1000 + LAG;

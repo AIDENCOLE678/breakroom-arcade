@@ -1,10 +1,10 @@
-/* Corner Pocket: the match screen. Player plates, pot, table, power and spin, chat, results.
+/* Corner Pocket: the match screen. Player plates and pot along the top, the table as big as it goes, power on one side of it, spin and fine aim on the other.
  * Mounts inside #cp-app. Drives window.CornerPocket and listens to CPBackend for coin matches. */
 (function () {
   'use strict';
   var app = document.getElementById('cp-app');
   if (!app) return;
-  var E = window.CornerPocketEconomy, C = window.CornerPocketCareer, P = window.CornerPocketPhysics, B = window.CPBackend;
+  var E = window.CornerPocketEconomy, C = window.CornerPocketCareer, P = window.CornerPocketPhysics, B = window.CPBackend, View = window.CPView;
 
   /* ---------- helpers ---------- */
   function el(tag, cls, html) { var n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; }
@@ -28,6 +28,7 @@
   if (typeof prefs.sound !== 'boolean') prefs.sound = true;
   if (GUIDES.indexOf(prefs.guide) < 0) prefs.guide = 'standard';
   if (CLOCKS.indexOf(prefs.clock) < 0) prefs.clock = 45;
+  if (prefs.power !== 'right') prefs.power = 'left';
 
   function ico(body) { return '<svg class="cp-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + body + '</svg>'; }
   var ICON = {
@@ -38,7 +39,7 @@
     lock: ico('<rect x="5.5" y="11" width="13" height="9" rx="2" class="f"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'), trophy: ico('<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20h7M9.5 17h5"/>'),
     alert: ico('<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r="1" class="f"/>'), check: ico('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>'), arrow: ico('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     hand: ico('<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.4 6-6 6-2.5 0-4-1.2-5.4-3.4L4 13.6a1.5 1.5 0 0 1 2.5-1.6L8 14"/>'), info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1" class="f"/>'),
-    menu: ico('<path d="M4 7h16M4 12h16M4 17h16"/>'), chat: ico('<path d="M4 5h16v11H11l-4.5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>'), exit: ico('<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>')
+    menu: ico('<path d="M4 7h16M4 12h16M4 17h16"/>'), chat: ico('<path d="M4 5h16v11H11l-4.5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>'), exit: ico('<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>'), down: ico('<path d="M6 6.5l6 5.5 6-5.5M6 13l6 5.5 6-5.5"/>')
   };
   var STD = { power: 5, aim: 5, spin: 5, time: 0 };
   var BOTS = { easy: { name: 'Rookie Bot', avatar: 'p18' }, medium: { name: 'Ace Bot', avatar: 'p18' }, hard: { name: 'Shark Bot', avatar: 'p18' } };
@@ -54,25 +55,20 @@
   /* ---------- markup ---------- */
   app.classList.add('cp-app');
   app.innerHTML = '<div class="cp-root" data-kind="local"><canvas class="cp-canvas" aria-label="Pool table. Move the mouse to aim, hold and pull back to set power, release to shoot."></canvas>' +
-    '<header class="cp-top"><section class="cp-plate cp-plate-0"></section>' +
-    '<div class="cp-centre"><div class="cp-pot"></div><div class="cp-turn" aria-live="polite"></div></div>' +
-    '<section class="cp-plate cp-plate-1"></section></header>' +
-    '<div class="cp-stage"><div class="cp-table-wrap">' +
-    '<div class="cp-toasts" aria-hidden="true"></div><div class="cp-hint" hidden></div><div class="cp-net" role="status" hidden></div><div class="cp-layer cp-call" hidden></div></div></div>' +
-    '<footer class="cp-dock">' +
-    '<div class="cp-dock-l"><button type="button" class="cp-key cp-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="Menu" title="Menu">' + ICON.menu + '</button>' +
-    '<button type="button" class="cp-key cp-chat-btn" aria-haspopup="true" aria-expanded="false" aria-label="Quick chat" title="Quick chat" hidden>' + ICON.chat + '</button></div>' +
-    '<button type="button" class="cp-spin" aria-label="Cue ball spin: centre" title="Spin"><span class="cp-spin-dot"></span></button>' +
-    '<div class="cp-meter-box"><div class="cp-meter"><div class="cp-meter-fill"></div><div class="cp-meter-ticks"></div><span class="cp-meter-cap"></span><input class="cp-range" type="range" min="0" max="100" step="1" value="70" aria-label="Shot power for the Shoot button"></div><span class="cp-meter-val">70%</span></div>' +
-    '<button type="button" class="cp-shoot"><span>Shoot</span></button>' +
+    '<header class="cp-top"><button type="button" class="cp-key cp-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="Menu" title="Menu">' + ICON.menu + '</button>' +
+    '<section class="cp-plate cp-plate-0"></section><div class="cp-centre"><div class="cp-pot"></div><div class="cp-turn" aria-live="polite"></div></div><section class="cp-plate cp-plate-1"></section>' +
+    '<button type="button" class="cp-key cp-chat-btn" aria-haspopup="true" aria-expanded="false" aria-label="Quick chat" title="Quick chat">' + ICON.chat + '</button></header>' +
+    '<div class="cp-stage">' +
+    '<div class="cp-side cp-side-p"><div class="cp-pull" tabindex="0" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70" aria-label="Shot power. Pull down and let go to shoot, or set it with the arrow keys and press Enter."><span class="cp-pull-fill"></span><span class="cp-pull-ticks"></span><span class="cp-pull-mark"></span><span class="cp-pull-knob">' + ICON.down + '</span><span class="cp-pull-val" aria-hidden="true"></span></div></div>' +
+    '<div class="cp-table-wrap"><div class="cp-lane"><div class="cp-toasts" aria-hidden="true"></div><div class="cp-hint" hidden></div></div><div class="cp-net" role="status" hidden></div><div class="cp-layer cp-call" hidden></div></div>' +
+    '<div class="cp-side cp-side-a"><button type="button" class="cp-spin" aria-label="Cue ball spin: centre" title="Spin"><span class="cp-spin-dot"></span></button><div class="cp-dial" tabindex="0" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0" aria-label="Fine aim. Drag up or down, or use the arrow keys." title="Fine aim"><i></i></div></div></div>' +
     '<div class="cp-status" role="status" aria-live="polite"><span class="cp-status-text"></span></div>' +
     '<div class="cp-pop cp-menu-pop" role="dialog" aria-label="Menu" hidden></div><div class="cp-pop cp-chat-pop" role="dialog" aria-label="Quick chat" hidden></div>' +
     '<div class="cp-pop cp-spin-pop" role="dialog" aria-label="Cue ball spin" hidden><div class="cp-spin-big" tabindex="0" role="application" aria-label="Drag or use the arrow keys to choose where the cue strikes. 0 for the centre."><span class="cp-spin-ring"></span><span class="cp-spin-dot"></span></div><p class="cp-spin-word"></p><button type="button" class="cp-btn" data-spin-reset>Reset spin</button></div>' +
-    '</footer>' +
-    '<div class="cp-layer cp-intro" hidden></div><div class="cp-layer cp-over" hidden></div><div class="cp-layer cp-modal cp-help" hidden></div><div class="cp-layer cp-modal cp-confirm" hidden></div>' +
+    '<div class="cp-layer cp-over" hidden></div><div class="cp-layer cp-modal cp-help" hidden></div><div class="cp-layer cp-modal cp-confirm" hidden></div>' +
     '<canvas class="cp-confetti" aria-hidden="true"></canvas></div>';
-  var root = $('.cp-root'), top = $('.cp-top'), dock = $('.cp-dock'), stage = $('.cp-stage'), wrap = $('.cp-table-wrap'), canvas = $('.cp-canvas'), toasts = $('.cp-toasts'), hint = $('.cp-hint'), confetti = $('.cp-confetti');
-  var range = $('.cp-range'), meter = $('.cp-meter'), shootBtn = $('.cp-shoot'), spinBtn = $('.cp-spin'), spinPop = $('.cp-spin-pop'), spinBig = $('.cp-spin-big'), menuBtn = $('.cp-menu-btn'), menuPop = $('.cp-menu-pop'), chatBtn = $('.cp-chat-btn'), chatPop = $('.cp-chat-pop'), netBar = $('.cp-net');
+  var root = $('.cp-root'), stage = $('.cp-stage'), wrap = $('.cp-table-wrap'), canvas = $('.cp-canvas'), toasts = $('.cp-toasts'), hint = $('.cp-hint'), confetti = $('.cp-confetti');
+  var bar = $('.cp-pull'), dial = $('.cp-dial'), spinBtn = $('.cp-spin'), spinPop = $('.cp-spin-pop'), spinBig = $('.cp-spin-big'), menuBtn = $('.cp-menu-btn'), menuPop = $('.cp-menu-pop'), chatBtn = $('.cp-chat-btn'), chatPop = $('.cp-chat-pop'), netBar = $('.cp-net');
 
   /* ---------- engine ---------- */
   function call(fn) { if (!game || typeof game[fn] !== 'function') return undefined; try { return game[fn].apply(game, Array.prototype.slice.call(arguments, 1)); } catch (e) { console.error('[Corner Pocket] ' + fn, e); return undefined; } }
@@ -80,7 +76,7 @@
     if (game) return true;
     try { game = window.CornerPocket.createGame({ canvas: canvas, mode: 'practice', sound: prefs.sound, guide: prefs.guide }); } catch (e) { console.error(e); status('The table could not start. Please refresh the page.', 'foul'); return false; }
     game.on('state', onState); game.on('message', onMessage); game.on('foul', onFoul); game.on('pot', onPot);
-    game.on('power', function (p) { ui.live = clamp(p.power, 0, 1); paintMeter(); });
+    game.on('power', function (p) { ui.live = clamp(p.power, 0, 1); paintPull(); });
     game.on('clock', function (c) { ui.clock = c; paintClock(); });
     game.on('gameOver', onGameOver);
     game.on('remoteShoot', function (p) { if (!B.send(p)) netState(B.conn); });
@@ -91,10 +87,10 @@
     ui.open = true; ui.end = null; ui.shown = false; clearTimeout(ui.overT); hideLayer('.cp-over'); hideLayer('.cp-call'); hideLayer('.cp-confirm'); hideLayer('.cp-help'); closePops(); stopConfetti(); toasts.innerHTML = '';
     app.hidden = false; shell('enterMatch', roomId); layout(true);
     if (!engine()) return false;
-    call('pause', false); call('setSound', prefs.sound); call('setGuide', prefs.guide); setSpin(0, 0); setSlider(ui.slider);
+    call('pause', false); call('setSound', prefs.sound); call('setGuide', prefs.guide); root.setAttribute('data-power', prefs.power); setSpin(0, 0); setSlider(ui.slider);
     return true;
   }
-  function leave() { ui.open = false; hideLayer('.cp-over'); hideLayer('.cp-intro'); closePops(); stopConfetti(); call('pause', true); if (document.fullscreenElement === app) document.exitFullscreen(); shell('show', 'home'); }
+  function leave() { ui.open = false; hideLayer('.cp-over'); closePops(); stopConfetti(); call('pause', true); if (document.fullscreenElement === app) document.exitFullscreen(); shell('show', 'home'); }
 
   /* what the table looks like: the venue's own, unless the player set their own */
   function looks(venue) {
@@ -112,7 +108,7 @@
     if (!open(K.room)) return;
     var bot = BOTS[ui.difficulty] || BOTS.medium;
     ui.people = [me, ui.mode === 'cpu' ? { name: bot.name, avatar: bot.avatar, tag: cap(ui.difficulty), cue: { id: 'mainframe', stats: STD } } : { name: 'Player 2', avatar: 'p5', cue: { id: 'canteen', stats: STD } }];
-    root.setAttribute('data-kind', 'local'); root.setAttribute('data-mode', ui.mode); chatBtn.hidden = true; ui.balls = K.balls;
+    root.setAttribute('data-kind', 'local'); root.setAttribute('data-mode', ui.mode); chatBtn.classList.add('is-off'); ui.balls = K.balls;
     // your own cue's stats count in practice; against the computer or a friend both sides play the house standard
     var st = ui.mode === 'practice' ? me.cue.stats : STD;
     call('newGame', { mode: ui.mode, difficulty: ui.difficulty, game: ui.game, players: ui.mode === 'cpu' ? [{ name: 'You' }, { name: bot.name }] : ui.mode === 'local' ? [{ name: me.name === 'You' ? 'Player 1' : me.name }, { name: 'Player 2' }] : [{ name: 'You' }, { name: 'You' }],
@@ -125,26 +121,19 @@
     var v = E.VENUE[m.venue], K = looks(v), opp = m.players[1 - m.seat];
     ui.kind = 'coin'; ui.mode = 'remote'; ui.game = m.game; ui.seat = m.seat; ui.venue = v; ui.people = m.players; ui.match = m; ui.balls = K.balls; ui.clock = null;
     if (!open(K.room)) return;
-    root.setAttribute('data-kind', 'coin'); root.setAttribute('data-mode', 'remote'); chatBtn.hidden = false; netState(B.conn);
+    root.setAttribute('data-kind', 'coin'); root.setAttribute('data-mode', 'remote'); chatBtn.classList.remove('is-off'); netState(B.conn);
     var foe = /^you$/i.test(opp.name) ? opp.name + ' (guest)' : opp.name, names = []; names[m.seat] = { name: 'You' }; names[1 - m.seat] = { name: foe };
     call('startRemote', { seat: m.seat, game: m.game, names: names, state: m.state, clock: m.clock, left: m.left, wait: m.wait, resumed: m.resumed, cues: m.players.map(function (p) { return p.cue.id; }), stats: m.players.map(function (p) { return p.cue.stats; }), look: { table: K.table, cloth: K.cloth }, ballSet: K.balls });
     plates(true); layout(true);
-    if (!m.resumed && m.wait > 1.5) intro(m); else hideLayer('.cp-intro');
-  }
-  function intro(m) {
-    var l = $('.cp-intro'), me = m.players[m.seat], op = m.players[1 - m.seat], v = ui.venue;
-    function side(p, c) { return '<div class="cp-in-side ' + c + '"><div class="cp-in-av">' + avatar(p.avatar) + '</div><b>' + esc(p.name) + '</b><span>Level ' + p.level + ' &middot; ' + (p.bot ? 'House player' : 'Rating ' + p.rating) + '</span></div>'; }
-    l.innerHTML = '<div class="cp-in">' + side(me, 'is-a') + '<div class="cp-in-mid"><span class="cp-in-venue">' + esc(m.label || v.name) + '</span><span class="cp-in-vs">VS</span>' +
-      (m.friendly ? '<span class="cp-in-pot">Friendly match</span>' : m.free ? '<span class="cp-in-pot">Knockout tie</span>' : '<span class="cp-in-pot">' + jewel('coin', 26) + '<b>' + E.fmt(v.pot) + '</b></span><span class="cp-in-note">' + E.fmt(v.stake) + ' a seat, winner takes the pot</span>') + '</div>' + side(op, 'is-b') + '</div>';
-    showLayer('.cp-intro'); clearTimeout(ui.introT); ui.introT = setTimeout(function () { hideLayer('.cp-intro'); }, Math.max(600, m.wait * 1000 - 400));
   }
 
   /* ---------- engine events ---------- */
   function onState(st) {
     var prev = S; S = st; if (!ui.open) return;
-    if (st.phase !== 'pulling' && st.phase !== 'cpuThinking' && ui.live != null) { ui.live = null; paintMeter(); }
+    if (st.phase !== 'pulling' && st.phase !== 'cpuThinking' && ui.live != null) { ui.live = null; paintPull(); }
+    if (st.shots > 0 && !prefs.shotSeen && prev && myTurn(prev) && ui.open) { prefs.shotSeen = 1; savePrefs(); }
     root.setAttribute('data-phase', st.phase); root.classList.toggle('is-mine', myTurn(st) && st.phase !== 'gameOver');
-    plates(); renderTurn(); renderHint(); renderCall(); syncShoot();
+    plates(); renderTurn(); renderHint(); renderCall(); syncPull();
     if (st.phase === 'gameOver' && prev && prev.phase !== 'gameOver') paintClock();
   }
   var lastToast = { text: '', at: 0 };
@@ -209,7 +198,9 @@
   function renderHint() {
     var st = S, h = '';
     if (myTurn() && st.phase === 'ballInHand') h = st.cueMove === 'kitchen' ? 'Drop the cue ball anywhere behind the line.' : 'Ball in hand: put the cue ball anywhere clear.';
-    else if (myTurn() && st.phase === 'aiming' && st.cueMove && !prefs.bihSeen) h = 'Drag the cue ball to move it' + (st.cueMove === 'kitchen' ? ' behind the line' : '') + ', ' + (touch ? 'tap the table to aim, drag to fine-tune, and press Shoot.' : 'then aim and pull back to shoot.');
+    else if (myTurn() && st.phase === 'aiming' && !prefs.shotSeen) h = touch ? 'Drag on the table to aim. Pull the power bar down and let go to shoot.' : 'Move the mouse to aim. Pull the power bar down and let go to shoot.';
+    else if (myTurn() && st.phase === 'aiming' && st.cueMove && !prefs.bihSeen) h = 'You can drag the cue ball to move it' + (st.cueMove === 'kitchen' ? ' behind the line.' : '.');
+    root.classList.toggle('is-coach', !prefs.shotSeen && myTurn() && st.phase === 'aiming');
     if (st.phase === 'ballInHand') { prefs.bihSeen = 1; savePrefs(); }
     if (h) { hint.innerHTML = ICON.hand + '<span>' + h + '</span>'; hint.hidden = false; } else hint.hidden = true;
   }
@@ -218,8 +209,8 @@
   var PK = ['Top left', 'Top middle', 'Top right', 'Bottom left', 'Bottom middle', 'Bottom right'];
   function renderCall(again) {
     var l = $('.cp-call'), show = S.phase === 'callPocket' && myTurn(); if (!show) { if (!l.hidden) hideLayer('.cp-call'); return; } if (!l.hidden && !again) return;
-    var T = P.POCKETS, turn = root.classList.contains('is-turned'); // one button over each real pocket
-    function at(p) { var x = (p.x + P.RAIL) / P.OW * 100, y = (p.y + P.RAIL) / P.OH * 100; return 'left:' + (turn ? y : x).toFixed(2) + '%;top:' + (turn ? 100 - x : y).toFixed(2) + '%'; }
+    var T = P.POCKETS; // one button over each real pocket
+    function at(p) { return 'left:' + ((p.x + P.RAIL) / P.OW * 100).toFixed(2) + '%;top:' + ((p.y + P.RAIL) / P.OH * 100).toFixed(2) + '%'; }
     l.innerHTML = '<p class="cp-call-t">' + ballHTML(8) + ' Which pocket for the 8?</p>' + PK.map(function (n, i) { return '<button type="button" class="cp-pocket" data-pocket="' + i + '" aria-label="' + n + ' pocket" style="' + at(T[i]) + '"></button>'; }).join('');
     showLayer('.cp-call');
   }
@@ -228,7 +219,7 @@
   /* ---------- toasts, status, connection, chat ---------- */
   var KI = { foul: ICON.alert, pot: ICON.check, turn: ICON.arrow, win: ICON.trophy, lose: ICON.info, info: ICON.info };
   function toast(text, kind) {
-    if (!KI[kind]) kind = 'info'; var t = el('div', 'cp-toast is-' + kind, KI[kind] + '<span>' + esc(text) + '</span>'); t._k = text.slice(0, 12); var old = toasts.lastChild; if (old && old._k === t._k) toasts.removeChild(old); toasts.appendChild(t); while (toasts.children.length > (stage.clientHeight < 330 ? 1 : 2)) toasts.removeChild(toasts.firstChild);
+    if (!KI[kind]) kind = 'info'; var t = el('div', 'cp-toast is-' + kind, KI[kind] + '<span>' + esc(text) + '</span>'); t._k = text.slice(0, 12); var old = toasts.lastChild; if (old && old._k === t._k) toasts.removeChild(old); toasts.appendChild(t); while (toasts.children.length > (stage.clientHeight < 420 ? 1 : 2)) toasts.removeChild(toasts.firstChild);
     var life = kind === 'foul' ? 4600 : 2600; setTimeout(function () { t.classList.add('is-leaving'); }, life); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, life + 350);
   }
   function status(text, kind) { $('.cp-status-text').textContent = text || ''; $('.cp-status').setAttribute('data-kind', kind || 'info'); }
@@ -245,15 +236,30 @@
   chatPop.addEventListener('click', function (e) { var b = e.target.closest('[data-chat]'); if (!b) return; B.send({ t: 'chat', id: b.getAttribute('data-chat') }); closePops(); });
   chatBtn.addEventListener('click', function () { toggle(chatPop, chatBtn); });
 
-  /* ---------- power, spin, shoot ---------- */
-  function paintMeter() { var on = ui.live != null, p = on ? ui.live : ui.slider; meter.style.setProperty('--p', p.toFixed(3)); meter.classList.toggle('is-live', on); $('.cp-meter-val').textContent = Math.round(p * 100) + '%'; }
-  function setSlider(v) { ui.slider = clamp(v, 0, 1); range.value = Math.round(ui.slider * 100); call('setPower', ui.slider); paintMeter(); }
-  range.addEventListener('input', function () { setSlider(parseInt(range.value, 10) / 100); }); range.addEventListener('keydown', function (e) { e.stopPropagation(); });
-  // once the bar is let go the keys belong to the table again
-  range.addEventListener('pointerdown', function () { window.addEventListener('pointerup', function () { setTimeout(function () { canvas.focus({ preventScroll: true }); }, 0); }, { once: true }); });
+  /* ---------- power: pull the bar down, let go to shoot, slide back up to change your mind ---------- */
+  function paintPull() {
+    var on = ui.live != null, p = on ? ui.live : 0, v = $('.cp-pull-val', bar); bar.style.setProperty('--p', p.toFixed(3)); bar.style.setProperty('--set', ui.slider.toFixed(3)); bar.classList.toggle('is-live', on);
+    v.textContent = Math.round(p * 100) + '%'; bar.setAttribute('aria-valuenow', Math.round((on ? p : ui.slider) * 100)); bar.setAttribute('aria-valuetext', Math.round((on ? p : ui.slider) * 100) + '% power');
+  }
+  function setSlider(v) { ui.slider = clamp(v, 0.03, 1); call('setPower', ui.slider); paintPull(); }
   function canShoot() { return !!S && S.phase === 'aiming' && myTurn(); }
-  function syncShoot() { shootBtn.disabled = !canShoot(); }
-  shootBtn.addEventListener('click', function () { if (!canShoot()) return; if (ui.slider < 0.03) setSlider(0.03); call('setPower', ui.slider); call('shoot'); });
+  function syncPull() { var ok = !!S && myTurn() && (S.phase === 'aiming' || S.phase === 'pulling'); bar.classList.toggle('is-off', !ok); dial.classList.toggle('is-off', !ok); if (grab && !ok) grab = null; }
+  var grab = null;
+  bar.addEventListener('pointerdown', function (e) { if (grab || !canShoot() || e.pointerType === 'mouse' && e.button) return; closePops(); if (!call('pull', 0)) return; grab = { id: e.pointerId, y: View.pt(e).y }; try { bar.setPointerCapture(e.pointerId); } catch (er) { /* the finger has gone */ } e.preventDefault(); });
+  bar.addEventListener('pointermove', function (e) { if (!grab || e.pointerId !== grab.id) return; call('pull', (View.pt(e).y - grab.y) / Math.max(80, bar.clientHeight * 0.76)); });
+  bar.addEventListener('pointerup', function (e) { if (!grab || e.pointerId !== grab.id) return; grab = null; call('release'); canvas.focus({ preventScroll: true }); });
+  bar.addEventListener('pointercancel', function (e) { if (!grab || e.pointerId !== grab.id) return; grab = null; call('pull', null); });
+  bar.addEventListener('keydown', function (e) { var d = { ArrowUp: -0.05, ArrowLeft: -0.05, ArrowDown: 0.05, ArrowRight: 0.05, PageUp: -0.2, PageDown: 0.2 }[e.key]; if (d) setSlider(ui.slider + d); else if (e.key === 'Enter' || e.key === ' ') { if (canShoot()) call('shoot'); } else return; e.preventDefault(); e.stopPropagation(); });
+
+  /* ---------- fine aim: a thumbwheel, a twentieth of a degree for every pixel ---------- */
+  var roll = null, rolled = 0;
+  function turnDial(px) { if (!call('nudge', px * 0.05 * Math.PI / 180)) return; rolled += px; dial.style.setProperty('--r', rolled.toFixed(1) + 'px'); dial.setAttribute('aria-valuenow', Math.round(((rolled * 0.05) % 360 + 360) % 360)); }
+  dial.addEventListener('pointerdown', function (e) { roll = { id: e.pointerId, y: View.pt(e).y }; try { dial.setPointerCapture(e.pointerId); } catch (er) { /* the finger has gone */ } e.preventDefault(); });
+  dial.addEventListener('pointermove', function (e) { if (!roll || e.pointerId !== roll.id) return; var y = View.pt(e).y; if (y !== roll.y) turnDial(y - roll.y); roll.y = y; });
+  ['pointerup', 'pointercancel'].forEach(function (t) { dial.addEventListener(t, function () { roll = null; }); });
+  dial.addEventListener('wheel', function (e) { e.preventDefault(); turnDial(e.deltaY > 0 ? 2 : -2); }, { passive: false });
+  dial.addEventListener('keydown', function (e) { var d = { ArrowUp: -2, ArrowLeft: -2, ArrowDown: 2, ArrowRight: 2, PageUp: -20, PageDown: 20 }[e.key]; if (!d) return; turnDial(d); e.preventDefault(); e.stopPropagation(); });
+
   function setSpin(x, y) {
     var r = Math.sqrt(x * x + y * y); if (r > 1) { x /= r; y /= r; } if (Math.abs(x) < 0.05 && Math.abs(y) < 0.05) x = y = 0;
     ui.spin = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }; call('setSpin', ui.spin.x, ui.spin.y);
@@ -262,7 +268,7 @@
     var t = w.join(', ') || 'centre'; spinBtn.setAttribute('aria-label', 'Cue ball spin: ' + t); $('.cp-spin-word').textContent = cap(t); spinBtn.classList.toggle('is-set', w.length > 0);
   }
   spinBtn.addEventListener('click', function () { toggle(spinPop, spinBtn); (spinPop.hidden ? canvas : spinBig).focus({ preventScroll: true }); });
-  function spinAt(e) { var r = spinBig.getBoundingClientRect(); setSpin(((e.clientX - r.left) / r.width - 0.5) / 0.36, -((e.clientY - r.top) / r.height - 0.5) / 0.36); }
+  function spinAt(e) { var r = View.rect(spinBig), q = View.pt(e); setSpin(((q.x - r.left) / r.width - 0.5) / 0.36, -((q.y - r.top) / r.height - 0.5) / 0.36); }
   spinBig.addEventListener('pointerdown', function (e) { spinBig.setPointerCapture(e.pointerId); spinAt(e); e.preventDefault(); spinBig.focus({ preventScroll: true }); });
   spinBig.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType !== 'mouse' && e.pressure) spinAt(e); });
   spinBig.addEventListener('dblclick', function () { setSpin(0, 0); });
@@ -271,17 +277,19 @@
 
   /* ---------- menu ---------- */
   var GI = { full: 'Full', standard: 'Standard', pro: 'Short' };
+  function choice(title, attr, list, cur, name) { return '<div class="cp-set"><p class="cp-pop-k">' + title + '</p><div class="cp-seg" role="radiogroup" aria-label="' + title + '">' + list.map(function (v) { return '<button type="button" role="radio" aria-checked="' + (v === cur) + '" data-' + attr + '="' + v + '">' + name(v) + '</button>'; }).join('') + '</div></div>'; }
   function renderMenu() {
-    var coin = ui.kind === 'coin', live = busy();
-    menuPop.innerHTML = '<div class="cp-row"><button type="button" class="cp-btn" data-m="sound">' + (prefs.sound ? ICON.volume + 'Sound on' : ICON.mute + 'Sound off') + '</button>' + (screenMode() === 'app' ? '' : '<button type="button" class="cp-btn" data-m="fs">' + (screenMode() === 'full' ? ICON.shrink + 'Exit full screen' : ICON.expand + 'Full screen') + '</button>') + '</div>' +
-      '<p class="cp-pop-k">Aim line</p><div class="cp-seg" role="radiogroup" aria-label="Aim line">' + GUIDES.filter(function (g) { return !coin || g !== 'full'; }).map(function (g) { return '<button type="button" role="radio" aria-checked="' + (g === prefs.guide || coin && prefs.guide === 'full' && g === 'standard') + '" data-guide="' + g + '">' + GI[g] + '</button>'; }).join('') + '</div>' +
-      (coin || ui.mode === 'practice' ? '' : '<p class="cp-pop-k">Shot clock</p><div class="cp-seg" role="radiogroup" aria-label="Shot clock">' + CLOCKS.map(function (c) { return '<button type="button" role="radio" aria-checked="' + (c === prefs.clock) + '" data-clock="' + c + '">' + (c || 'Off') + '</button>'; }).join('') + '</div>') +
+    var coin = ui.kind === 'coin', live = busy(), mode = screenMode();
+    menuPop.innerHTML = '<div class="cp-row"><button type="button" class="cp-btn" data-m="sound">' + (prefs.sound ? ICON.volume + 'Sound on' : ICON.mute + 'Sound off') + '</button>' + (mode === 'app' ? '' : '<button type="button" class="cp-btn" data-m="fs">' + (mode === 'full' ? ICON.shrink + 'Exit full screen' : ICON.expand + 'Full screen') + '</button>') + '</div>' +
+      '<div class="cp-sets">' + choice('Aim line', 'guide', GUIDES.filter(function (g) { return !coin || g !== 'full'; }), coin && prefs.guide === 'full' ? 'standard' : prefs.guide, function (g) { return GI[g]; }) + choice('Power bar side', 'power', ['left', 'right'], prefs.power, cap) +
+      (coin || ui.mode === 'practice' ? '' : choice('Shot clock', 'clock', CLOCKS, prefs.clock, function (c) { return c || 'Off'; })) + '</div>' +
       '<div class="cp-list">' + (coin ? '' : '<button type="button" class="cp-btn" data-m="rack">' + ICON.rack + 'New rack</button>') + '<button type="button" class="cp-btn" data-m="help">' + ICON.help + 'How to play</button><button type="button" class="cp-btn is-warn" data-m="leave">' + ICON.exit + (coin && live ? 'Concede and leave' : 'Back to the lobby') + '</button></div>';
   }
   menuBtn.addEventListener('click', function () { if (menuPop.hidden) renderMenu(); toggle(menuPop, menuBtn); });
   menuPop.addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b) return; var m = b.getAttribute('data-m'), g = b.getAttribute('data-guide'), c = b.getAttribute('data-clock');
+    var b = e.target.closest('button'); if (!b) return; var m = b.getAttribute('data-m'), g = b.getAttribute('data-guide'), c = b.getAttribute('data-clock'), w = b.getAttribute('data-power');
     function again(k, v) { renderMenu(); var n = $('[data-' + k + '="' + v + '"]', menuPop); if (n) n.focus({ preventScroll: true }); }
+    if (w) { prefs.power = w; root.setAttribute('data-power', w); savePrefs(); return again('power', w); }
     if (g) { prefs.guide = g; call('setGuide', g); savePrefs(); return again('guide', g); } if (c !== null) { prefs.clock = Number(c); call('setShotClock', prefs.clock); savePrefs(); return again('clock', c); }
     if (m === 'sound') { sound(); return again('m', m); } closePops(); if (m === 'fs') fullscreen(); else if (m === 'help') help(); else if (m === 'rack') newRack(); else if (m === 'leave') askLeave();
   });
@@ -295,7 +303,7 @@
 
   /* ---------- pop-overs and layers ---------- */
   var popEl = null, popOwner = null;
-  function toggle(p, o) { if (popEl === p) return closePops(); closePops(); p.hidden = false; popEl = p; popOwner = o; o.setAttribute('aria-expanded', 'true'); var r = o.getBoundingClientRect(), d = dock.getBoundingClientRect(); p.style.left = clamp(r.left - d.left + r.width / 2 - p.offsetWidth / 2, 0, Math.max(0, d.width - p.offsetWidth)) + 'px'; var f = p !== spinPop && $('button', p); if (f) f.focus({ preventScroll: true }); }
+  function toggle(p, o) { if (popEl === p) return closePops(); closePops(); p.hidden = false; popEl = p; popOwner = o; o.setAttribute('aria-expanded', 'true'); var f = p !== spinPop && $('button', p); if (f) f.focus({ preventScroll: true }); }
   function closePops() { if (popEl) popEl.hidden = true; if (popOwner) popOwner.setAttribute('aria-expanded', 'false'); popEl = popOwner = null; }
   document.addEventListener('pointerdown', function (e) { if (popEl && !popEl.contains(e.target) && !popOwner.contains(e.target)) closePops(); }, true);
   var lastFocus = null;
@@ -311,7 +319,7 @@
   $('.cp-confirm').addEventListener('click', function (e) { var b = e.target.closest('[data-cf]'); if (!b && e.target !== e.currentTarget) return; var cb = confirmCb; confirmCb = null; closeModal('.cp-confirm'); if (b && b.getAttribute('data-cf') === 'yes' && cb) cb(); });
   function kbd(k) { return '<kbd>' + k + '</kbd>'; }
   $('.cp-help').innerHTML = '<div class="cp-sheet is-wide" role="dialog" aria-modal="true" aria-labelledby="cp-h-t"><button type="button" class="cp-key cp-x" data-close aria-label="Close">' + ICON.close + '</button><h3 id="cp-h-t">How to play</h3><div class="cp-help-grid">' +
-    '<section><h4>Shooting</h4><ul><li><b>Aim</b> by moving the mouse. The ring shows where the cue ball will meet its target.</li><li><b>Hold and pull back</b> for power, then <b>let go</b> to shoot. Esc cancels.</li><li>Or set the power bar and press Shoot. On a phone, tap the table to aim, then drag to fine-tune.</li><li>Tap the white ball in the bar to add spin. The blue line shows where the cue ball goes.</li><li>Scroll, or hold Shift, for very fine aim.</li></ul></section>' +
+    '<section><h4>Shooting</h4><ul><li><b>Aim</b> by moving the mouse. The ring shows where the cue ball will meet its target.</li><li><b>Pull the power bar down</b> and <b>let go</b> to shoot. Slide it back to the top to change your mind.</li><li>With a mouse you can also hold on the table and pull back.</li><li>On a phone, tap to point the cue and drag to turn it. A slow drag is a fine one.</li><li>The <b>ridged wheel</b> beside the table is for very fine aim.</li><li>Tap the white ball to add spin. The bright green line shows where the cue ball goes.</li></ul></section>' +
     '<section><h4>8-ball</h4><ul><li>Break from behind the line. Pot one or send four balls to a cushion.</li><li>Your first legal pot after the break decides solids or stripes.</li><li>Hit your own group first, then pot or reach a cushion.</li><li>Clear your group, call a pocket, sink the 8. Early or in the wrong pocket loses.</li></ul><h4>9-ball</h4><ul><li>Always hit the lowest number first. Any legal pot keeps you shooting.</li><li>Whoever sinks the 9 on a legal shot wins.</li></ul></section>' +
     '<section><h4>Fouls</h4><ul><li>A foul, or running out of time, gives the other player ball in hand.</li><li>Three time-outs in a row and you forfeit.</li></ul><h4>Keys</h4><dl><dt>' + kbd('&larr;') + kbd('&rarr;') + '</dt><dd>Aim</dd><dt>' + kbd('&uarr;') + kbd('&darr;') + '</dt><dd>Fine aim</dd><dt>' + kbd('Space') + '</dt><dd>Shoot</dd><dt>' + kbd('B') + '</dt><dd>Pick up the cue ball</dd><dt>' + kbd('M') + '</dt><dd>Sound</dd><dt>' + kbd('F') + '</dt><dd>Full screen</dd></dl></section></div><div class="cp-actions"><button type="button" class="cp-btn is-cta" data-close data-autofocus>Got it</button></div></div>';
   $('.cp-help').addEventListener('click', function (e) { if (e.target === e.currentTarget || e.target.closest('[data-close]')) closeModal('.cp-help'); });
@@ -322,7 +330,7 @@
   function reasonOf(o) { var t = String(o.reason || ''), n = S && S.players[o.winner] ? S.players[o.winner].name : ''; ['s!', '!', 's.', '.'].some(function (x) { var k = n + ' win' + x; if (t.slice(-k.length) !== k) return false; t = t.slice(0, -k.length).trim(); return true; }); return t; }
   function showOver() {
     if (ui.shown || !ui.open) return; if (ui.leaving && ui.end) { ui.leaving = false; ui.shown = true; B.send({ t: 'rematch', on: false }); return leave(); }
-    ui.shown = true; netState('open'); netBar.hidden = true; hideLayer('.cp-intro');
+    ui.shown = true; netState('open'); netBar.hidden = true;
     var o = ui.over || {}, coin = ui.kind === 'coin', e = ui.end, won, title, kick, body = '', win, acts;
     if (coin) {
       win = e.result.winner === ui.seat; won = win; var m = ui.match, st = e.settle || {}, foe = ui.people[1 - ui.seat];
@@ -365,7 +373,7 @@
   function stopConfetti() { cancelAnimationFrame(cRaf); cRaf = 0; confetti.getContext('2d').clearRect(0, 0, confetti.width, confetti.height); }
   function burst() {
     if (calm()) return; stopConfetti(); var d = Math.min(window.devicePixelRatio || 1, 2), w = app.clientWidth, h = app.clientHeight, c = confetti.getContext('2d'); confetti.width = w * d; confetti.height = h * d; c.setTransform(d, 0, 0, d, 0, 0);
-    var col = ['#e8c57c', '#f8e2a8', '#52e2c6', '#19b3a0', '#ffffff', '#b48a45'], ps = [], i; for (i = 0; i < 150; i++) ps.push({ x: i % 2 ? w * 0.08 : w * 0.92, y: h * 0.8, vx: (i % 2 ? 1 : -1) * (3 + Math.random() * 9), vy: -(9 + Math.random() * 11), r: 3 + Math.random() * 4, a: Math.random() * 6, v: (Math.random() - 0.5) * 0.4, c: col[i % 6] });
+    var col = ['#ffd15c', '#ff5e4d', '#ee2a7b', '#45f0d3', '#1592ff', '#ffffff'], ps = [], i; for (i = 0; i < 150; i++) ps.push({ x: i % 2 ? w * 0.08 : w * 0.92, y: h * 0.8, vx: (i % 2 ? 1 : -1) * (3 + Math.random() * 9), vy: -(9 + Math.random() * 11), r: 3 + Math.random() * 4, a: Math.random() * 6, v: (Math.random() - 0.5) * 0.4, c: col[i % 6] });
     var t0 = performance.now(), last = t0; (function f(t) { var k = Math.min(3, (t - last) / 16.7); last = t; c.clearRect(0, 0, w, h); ps.forEach(function (p) { p.vy += 0.26 * k; p.vx *= Math.pow(0.99, k); p.x += p.vx * k; p.y += p.vy * k; p.a += p.v * k; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.globalAlpha = Math.max(0, 1 - (t - t0) / 3400); c.fillStyle = p.c; c.fillRect(-p.r, -p.r * 0.45 * Math.abs(Math.cos(p.a * 2)), p.r * 2, p.r * 0.9); c.restore(); }); if (t - t0 < 3400) cRaf = requestAnimationFrame(f); else stopConfetti(); })(t0);
   }
 
@@ -378,7 +386,7 @@
   }
   function fullscreen() {
     var m = screenMode(), d = document, e = d.documentElement, r; if (m === 'app') return; if (m === 'no') return homeHelp();
-    try { r = m === 'full' ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (r && r.catch) r.catch(homeHelp); } catch (er) { homeHelp(); }
+    try { r = m === 'full' ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (r && r.catch) r.catch(homeHelp); if (m === 'can' && touch && r && r.then) r.then(function () { var o = window.screen && window.screen.orientation; if (o && o.lock) return o.lock('landscape'); }).catch(function () { /* the page turns itself instead */ }); } catch (er) { homeHelp(); }
   }
   // an iPhone then keeps the address as it is, which is what carries a guest's progress over (see moveOut in backend.js)
   if (screenMode() === 'no') { var mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.remove(); }
@@ -388,15 +396,15 @@
     if (home) return; var guest = B && B.mode === 'guest', share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7l4-4 4 4M7 10.5H5.5v10h13v-10H17"/></svg>', add = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
     homeBack = document.activeElement; home = el('div', 'cp-home');
     home.innerHTML = '<div class="cp-home__box" role="dialog" aria-modal="true" aria-labelledby="cp-home-t"><img src="icons/icon-180.png" alt="" width="84" height="84"><h2 id="cp-home-t">Play full screen</h2><p>Your phone does not let websites hide its bars. Add Corner Pocket to your Home Screen and it opens full screen, like an app.</p>' +
-      '<ol><li>' + share + '<span>Tap <b>Share</b> in your browser. It may be inside the <b>&hellip;</b> menu.</span></li><li>' + add + '<span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li><li><img src="icons/icon-180.png" alt="" width="26" height="26"><span>Open Corner Pocket from its new icon.</span></li></ol>' +
+      '<ol><li>' + share + '<span>Tap <b>Share</b> in your browser. It may be inside the <b>&hellip;</b> menu.</span></li><li>' + add + '<span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li><li><img src="icons/icon-180.png" alt="" width="26" height="26"><span>Open Corner Pocket from its new icon and hold your phone sideways.</span></li></ol>' +
       '<p class="cp-home__n">' + (busy() && ui.kind === 'coin' ? 'Finish this match first, then open this again' + (guest ? ' so your coins and level come along.' : '.') : guest ? 'Your coins and level come along if you add it while this message is open. After that the two copies are separate.' : 'You will be asked to sign in once.') + '</p><button type="button">Got it</button></div>';
-    document.body.appendChild(home); if (guest && !busy()) B.moveOut(true);
+    document.body.appendChild(home); View.up('home', true); if (guest && !busy()) B.moveOut(true);
     home.addEventListener('click', function (e) { if (e.target === home || e.target.closest('button')) homeDone(); });
     home.addEventListener('keydown', function (e) { if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); if (e.key === 'Escape') homeDone(); } e.stopPropagation(); }); $('button', home).focus({ preventScroll: true });
   }
-  function homeDone() { if (!home) return; home.remove(); home = null; if (B && B.moveOut) B.moveOut(false); if (homeBack && document.contains(homeBack)) homeBack.focus({ preventScroll: true }); }
+  function homeDone() { if (!home) return; home.remove(); home = null; View.up('home', false); if (B && B.moveOut) B.moveOut(false); if (homeBack && document.contains(homeBack)) homeBack.focus({ preventScroll: true }); }
   document.addEventListener('keydown', function (e) {
-    if (!ui.open) return; var tag = e.target && e.target.tagName; if (tag === 'INPUT' && e.target !== range || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return; var m = modal(), k = e.key;
+    if (!ui.open) return; var tag = e.target && e.target.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return; var m = modal(), k = e.key;
     if (k === 'Escape') { if (popEl) { var o = popOwner; closePops(); o.focus(); } else if (m === '.cp-help' || m === '.cp-confirm') closeModal(m); else return; e.preventDefault(); return; }
     if (k === 'Tab' && m) { var f = $all(m + ' button:not([disabled])').filter(function (n) { return n.offsetParent; }), a = document.activeElement; if (f.length) { if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } return; }
     if (m) return; if (k === 'm' || k === 'M') sound(); else if (k === 'f' || k === 'F') fullscreen(); else if (k === 'h' || k === 'H' || k === '?') help(); else if ((k === 'n' || k === 'N') && ui.kind === 'local') newRack(); else return; e.preventDefault();
@@ -405,13 +413,12 @@
   var lay = '';
   function layout(force) {
     if (!ui.open) return; var a = window.CornerPocket.ASPECT, w = stage.clientWidth, h = stage.clientHeight; if (w < 40 || h < 40) return;
-    var turn = h > w * 1.05, long = Math.floor(turn ? Math.min(h, w * a) : Math.min(w, h * a, 1900)), short = Math.round(long / a), W = root.clientWidth, H = root.clientHeight, k = [long, turn, W, H, w, h].join('x'); if (!force && k === lay) return; lay = k;
-    root.classList.toggle('is-turned', turn); wrap.style.width = (turn ? short : long) + 'px'; wrap.style.height = (turn ? long : short) + 'px';
-    canvas.style.cssText += turn ? ';inset:auto;width:' + H + 'px;height:' + W + 'px;left:' + (W - H) / 2 + 'px;top:' + (H - W) / 2 + 'px;transform:rotate(-90deg)' : ';inset:0;width:100%;height:100%;left:0;top:0;transform:none';
-    var r = root.getBoundingClientRect(), t = wrap.getBoundingClientRect(); call('resize', turn ? { x: r.bottom - t.bottom, y: t.left - r.left, w: long, turn: true } : { x: t.left - r.left, y: t.top - r.top, w: long }); if (S) renderCall(true);
+    var side = clamp(w * 0.082, 50, 112), long = Math.floor(Math.min(w - side * 2, h * a, 2100)), short = Math.round(long / a), W = root.clientWidth, H = root.clientHeight, k = [long, W, H, w, h, View.side].join('x'); if (!force && k === lay) return; lay = k;
+    root.style.setProperty('--tw', long + 'px'); root.style.setProperty('--th', short + 'px'); root.style.setProperty('--gut', Math.floor(Math.min((w - long) / 2, side * 1.18)) + 'px');
+    var r = View.rect(root), t = View.rect(wrap); call('resize', { x: t.left - r.left, y: t.top - r.top, w: long }); if (S) renderCall(true);
   }
   var lr = 0; function queueLayout() { cancelAnimationFrame(lr); lr = requestAnimationFrame(function () { layout(); }); }
-  if (window.ResizeObserver) new ResizeObserver(queueLayout).observe(stage); window.addEventListener('resize', queueLayout);
+  if (window.ResizeObserver) new ResizeObserver(queueLayout).observe(stage); View.on(function () { closePops(); queueLayout(); });
 
   /* ---------- backend ---------- */
   if (B) {
@@ -430,7 +437,7 @@
     B.on('signedOut', function () { if (ui.open) leave(); });
     window.addEventListener('beforeunload', function (e) { if (ui.kind === 'coin' && busy() && !ui.match.friendly) { e.preventDefault(); e.returnValue = ''; } });
   }
-  setSpin(0, 0); paintMeter(); app.hidden = true;
+  setSpin(0, 0); paintPull(); app.hidden = true;
   /* The first table of a session makes the graphics chip compile everything it needs, which can take seconds.
      Do it on a small hidden table while the welcome screen is up, so sitting down is instant. */
   function warm() {

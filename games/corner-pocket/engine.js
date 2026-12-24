@@ -3,8 +3,8 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '4.0.0';
-  var P0 = global.CornerPocketPhysics, AI = global.CornerPocketAI, Art = global.CornerPocketArt || null;
+  var VERSION = '5.0.0';
+  var P0 = global.CornerPocketPhysics, AI = global.CornerPocketAI, Art = global.CornerPocketArt || null, View = global.CPView || null;
   var PI = P0.PI, TAU = P0.TAU, DEG = P0.DEG, W = P0.W, H = P0.H, R = P0.R, D = P0.D, CUSH = P0.CUSH, RAIL = P0.RAIL, OW = P0.OW, OH = P0.OH, ASPECT = P0.ASPECT, KN = P0.KN;
   var MAX_SPEED = P0.MAX_SPEED, H_STEP = P0.H_STEP, PULL_MAX = P0.PULL_MAX, CUE_LEN = P0.CUE_LEN, HEAD = P0.HEAD, FOOT = P0.FOOT;
   var POCKET_NAMES = P0.POCKET_NAMES, CUSHIONS = P0.CUSHIONS, CAPS = P0.CAPS, POCKETS = P0.POCKETS;
@@ -12,6 +12,7 @@
   var newBall = P0.newBall, rotateBall = P0.rotateBall, stepWorld = P0.stepWorld, applyStrike = P0.applyStrike, newRecord = P0.newRecord, makeRecorder = P0.makeRecorder;
   var pastMouth = P0.pastMouth, judge = P0.judge, judge9 = P0.judge9, cloneBalls = P0.cloneBalls;
   function q4(v) { return Math.round(v * 1e4) / 1e4; }
+  var FONT = 'Archivo, "Arial Black", Arial, sans-serif', AQUA = 'rgba(69,240,211,';
 
   var BALL_RGB = {
     0: [247, 245, 238], 1: [246, 192, 22], 2: [30, 82, 210], 3: [216, 38, 42], 4: [104, 48, 158],
@@ -421,8 +422,8 @@
       var m = [0, 1, 0, 0, 0, -1, -1, 0, 0];
       b.m = m; b.rv++;
       var save = [b.wx, b.wy, b.wz];
-      b.wz = 1; b.wx = 0; b.wy = 0; rotateBall(b, (Math.random() - 0.5) * 1.2);
-      if (tilt) { var a = Math.random() * TAU; b.wx = Math.cos(a); b.wy = Math.sin(a); b.wz = 0; rotateBall(b, (Math.random() - 0.5) * 0.9); }
+      b.wz = 1; b.wx = 0; b.wy = 0; rotateBall(b, (Math.random() - 0.5) * 0.7);
+      if (tilt) { var a = Math.random() * TAU; b.wx = Math.cos(a); b.wy = Math.sin(a); b.wz = 0; rotateBall(b, (Math.random() - 0.5) * 0.45); }
       b.wx = save[0]; b.wy = save[1]; b.wz = save[2];
     }
     function rack() {
@@ -516,7 +517,7 @@
     function startTurn(pl, ballInHand) {
       if (net.resolving) return;            // online: the server's state follows in a moment
       if (pl !== turn || ballInHand) run = 0;
-      turn = pl; calledPocket = null; hoverPocket = -1; restAim = aim; hold = null; pullPower = 0; pull = null; pred = null; predKey = '';
+      turn = pl; calledPocket = null; hoverPocket = -1; restAim = aim; hold = null; touchAim = false; pullPower = 0; pull = null; pred = null; predKey = '';
       cueMove = isBreak ? 'kitchen' : (ballInHand ? 'anywhere' : null);
       clockLeft = cfg.shotClock; clockTick = -1;
       emit('clock', { left: clockLeft, total: cfg.shotClock, turn: pl, cpu: isCpu(pl), off: !(cfg.shotClock > 0 && cfg.mode !== 'practice') });
@@ -962,7 +963,7 @@
     function startFlourish() {
       anim.flourish = 1;
       if (reduced) return;
-      var cols = ['#ffd23f', '#b6f24a', '#22e6ff', '#ff4fd8', '#ffffff', '#ff7a18'];
+      var cols = ['#ffd23f', '#45f0d3', '#1592ff', '#ee2a7b', '#ffffff', '#ff5e4d'];
       for (var i = 0; i < 160; i++) {
         var a = -PI / 2 + (Math.random() - 0.5) * 2.2, s = 900 + Math.random() * 1500;
         anim.particles.push({ x: W / 2 + (Math.random() - 0.5) * 300, y: H / 2, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.6 + Math.random() * 1.2, t: 0,
@@ -1032,15 +1033,14 @@
     }
 
     /* ---------- rendering ---------- */
-    // portrait phones: the canvas element is turned a quarter anticlockwise, so the head of the table is at the bottom
-    function turned() { return !!(frameBox && frameBox.turn); }
-    // keep writing upright on a turned table: run draw() with (x, y) as the origin
-    function upright(x, y, draw) { ctx.save(); ctx.translate(x, y); if (turned()) ctx.rotate(PI / 2); draw(); ctx.restore(); }
+    // the whole page may be drawn a quarter turn round (view.js), so ask it where things are
+    function boxOf() { return View ? View.rect(canvas) : canvas.getBoundingClientRect(); }
+    function ptOf(e) { return View ? View.pt(e) : { x: e.clientX, y: e.clientY }; }
     function resize() {
       if (destroyed) return;
-      var rect = turned() ? { width: canvas.clientWidth, height: canvas.clientHeight } : canvas.getBoundingClientRect();
+      var rect = boxOf();
       var cw = Math.max(60, rect.width || canvas.clientWidth || 600), ch = Math.max(40, rect.height || canvas.clientHeight || cw / ASPECT);
-      dpr = Math.min(global.devicePixelRatio || 1, 2);
+      dpr = Math.min(global.devicePixelRatio || 1, cw * ch < 450000 ? 3 : 2);   // phones get every pixel they have
       // cap the backing store (~4.2 MP) so huge fullscreen/4K canvases stay cheap to composite at 120 Hz
       var MAXPX = 4.2e6; if (cw * ch * dpr * dpr > MAXPX) dpr = Math.max(1, Math.sqrt(MAXPX / (cw * ch)));
       var w2 = Math.round(cw * dpr), h2 = Math.round(ch * dpr);
@@ -1163,8 +1163,8 @@
       ctx.save();
       ctx.beginPath(); ctx.arc(bx, by, 24, 0, TAU); ctx.fillStyle = '#ffd23f'; ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
-      ctx.fillStyle = '#1a1206'; ctx.font = '800 28px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      upright(bx, by, function () { ctx.fillText(text, 0, 1); });
+      ctx.fillStyle = '#1a1206'; ctx.font = '800 28px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx, by + 1);
       ctx.restore();
     }
     function drawSinking() {
@@ -1221,11 +1221,11 @@
       ctx.save();
       var pulse = reduced ? 0 : Math.sin(clock * 5) * 3;
       ctx.beginPath(); ctx.arc(bih.x, bih.y, R + 12 + pulse, 0, TAU);
-      ctx.strokeStyle = valid ? 'rgba(182,242,74,0.95)' : 'rgba(255,90,90,0.95)'; ctx.lineWidth = 4;
+      ctx.strokeStyle = valid ? AQUA + '0.95)' : 'rgba(255,90,110,0.95)'; ctx.lineWidth = 4;
       ctx.setLineDash([12, 8]); ctx.lineDashOffset = -clock * 30; ctx.stroke(); ctx.setLineDash([]);
       if (!cpuPlacing) {
-        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '700 30px Arial, sans-serif'; ctx.textAlign = 'center';
-        upright(turned() ? bih.x + R + 40 : bih.x, turned() ? bih.y : bih.y - R - 30, function () { ctx.fillText(valid ? (cueMove === 'kitchen' ? 'Break from behind the line' : 'Ball in hand') : 'Blocked', 0, 0); });
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '700 34px ' + FONT; ctx.textAlign = 'center';
+        ctx.fillText(valid ? (cueMove === 'kitchen' ? 'Break from behind the line' : 'Ball in hand') : 'Blocked', clamp(bih.x, 240, W - 240), bih.y > 150 ? bih.y - R - 30 : bih.y + R + 58);
       }
       ctx.restore();
     }
@@ -1244,7 +1244,7 @@
       if (phase === 'aiming' && cue.on) {
         var pulse = reduced ? 0 : Math.sin(clock * 4) * 2;
         ctx.beginPath(); ctx.arc(cue.x, cue.y, R + 10 + pulse, 0, TAU);
-        ctx.strokeStyle = nearCue(pointer) ? 'rgba(182,242,74,0.95)' : 'rgba(182,242,74,0.5)'; ctx.lineWidth = 3;
+        ctx.strokeStyle = nearCue(pointer) ? AQUA + '0.95)' : AQUA + '0.55)'; ctx.lineWidth = 3;
         ctx.setLineDash([8, 8]); ctx.lineDashOffset = -clock * 20; ctx.stroke(); ctx.setLineDash([]);
       }
       ctx.restore();
@@ -1256,9 +1256,9 @@
         var k = tx.t / tx.life, rise = reduced ? 0 : 90 * (1 - Math.pow(1 - k, 2)), pop = reduced ? 1 : Math.min(1, tx.t / 0.12);
         var a = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3, size = tx.size * (0.7 + 0.3 * pop);
         ctx.globalAlpha = Math.max(0, a);
-        ctx.font = '900 ' + size.toFixed(0) + 'px "Arial Black", Arial, sans-serif';
-        ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(10,8,4,0.85)'; ctx.lineJoin = 'round';
-        upright(turned() ? tx.x + rise : tx.x, turned() ? tx.y : tx.y - rise, function () { ctx.strokeText(tx.text, 0, 0); ctx.fillStyle = tx.col; ctx.fillText(tx.text, 0, 0); });
+        ctx.font = '900 ' + size.toFixed(0) + 'px ' + FONT;
+        ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(18,12,46,0.85)'; ctx.lineJoin = 'round';
+        ctx.strokeText(tx.text, tx.x, tx.y - rise); ctx.fillStyle = tx.col; ctx.fillText(tx.text, tx.x, tx.y - rise);
       });
       ctx.restore();
     }
@@ -1386,11 +1386,11 @@
     }
     function drawCuePath(P, lw) {
       if (!P.cue || P.cue.length < 2) return;
-      drawPath(P.cue, 'rgba(120,230,255,', lw * 1.1, 0.9, false);
+      drawPath(P.cue, AQUA, lw * 1.1, 0.9, false);
       if (P.cuePot >= 0) { drawPotMark(P.cuePot, false); return; }
       if (P.stop) {
         ctx.beginPath(); ctx.arc(P.stop.x, P.stop.y, R, 0, TAU);
-        ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(120,230,255,0.75)'; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]);
+        ctx.setLineDash([6, 6]); ctx.strokeStyle = AQUA + '0.8)'; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]);
       }
     }
     function drawPotMark(k, good) {
@@ -1417,10 +1417,8 @@
       var illegal = r.ball && !legalTargetFor(r.ball.n);
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.setLineDash([16, 12]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = lw;
-      ctx.beginPath(); ctx.moveTo(cue.x + dx * (R + 4), cue.y + dy * (R + 4)); ctx.lineTo(gx - dx * R, gy - dy * R); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(cue.x + dx * (R + 4), cue.y + dy * (R + 4)); ctx.lineTo(gx - dx * R, gy - dy * R);
+      ctx.strokeStyle = 'rgba(8,6,30,0.22)'; ctx.lineWidth = lw * 2.4; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = lw; ctx.stroke();
       if (r.kind !== 'pocket') {
         ctx.beginPath(); ctx.arc(gx, gy, R, 0, TAU);
         ctx.fillStyle = illegal ? 'rgba(255,80,80,0.16)' : 'rgba(255,255,255,0.14)'; ctx.fill();
@@ -1440,7 +1438,7 @@
         } else {
           var L1 = (gmode === 'pro' ? 60 + 220 * cos : 110 + 520 * cos) * phys[turn].aim;
           var og = ctx.createLinearGradient(b.x, b.y, b.x + nx * L1, b.y + ny * L1);
-          og.addColorStop(0, 'rgba(255,255,255,0.95)'); og.addColorStop(1, 'rgba(255,255,255,0)');
+          og.addColorStop(0, 'rgba(255,255,255,1)'); og.addColorStop(0.55, 'rgba(255,255,255,0.85)'); og.addColorStop(1, 'rgba(255,255,255,0)');
           ctx.strokeStyle = og; ctx.lineWidth = lw * 1.3;
           ctx.beginPath(); ctx.moveTo(b.x + nx * R, b.y + ny * R); ctx.lineTo(b.x + nx * L1, b.y + ny * L1); ctx.stroke();
         }
@@ -1451,7 +1449,7 @@
             tx /= tl; ty /= tl;
             var L2 = 40 + 160 * sin;
             var cg = ctx.createLinearGradient(gx, gy, gx + tx * L2, gy + ty * L2);
-            cg.addColorStop(0, 'rgba(120,230,255,0.85)'); cg.addColorStop(1, 'rgba(120,230,255,0)');
+            cg.addColorStop(0, AQUA + '0.9)'); cg.addColorStop(1, AQUA + '0)');
             ctx.strokeStyle = cg; ctx.lineWidth = lw;
             ctx.beginPath(); ctx.moveTo(gx + tx * R, gy + ty * R); ctx.lineTo(gx + tx * L2, gy + ty * L2); ctx.stroke();
           }
@@ -1489,7 +1487,7 @@
     var cueSpr = {};
     function cueSprite(id) {
       if (cueSpr[id]) return cueSpr[id];
-      var L = CUE_LEN, w0 = 20, w1 = 46, pad = 30, cw = Math.ceil((L + pad * 2) * sc), ch = Math.ceil((w1 + pad * 2) * sc);
+      var L = CUE_LEN, w0 = 21, w1 = 52, pad = 30, cw = Math.ceil((L + pad * 2) * sc), ch = Math.ceil((w1 + pad * 2) * sc);
       var cv = mkCanvas(cw, ch), c2 = cv.getContext('2d'), ok = false;
       c2.setTransform(sc, 0, 0, sc, 0, ch / 2);
       if (Art && Art.paintCue) { try { Art.paintCue(c2, pad, L, w0, w1, sc, id); ok = true; } catch (e) { if (global.console) console.error(e); } }
@@ -1527,7 +1525,7 @@
         var p = POCKETS[i], hot = i === hoverPocket, pulse = reduced ? 0.6 : 0.45 + 0.3 * Math.sin(clock * 4 + i);
         ctx.save(); woodClip(ctx);
         ctx.beginPath(); ctx.arc(p.x, p.y, p.cupR + 4, 0, TAU);
-        ctx.strokeStyle = hot ? 'rgba(255,210,63,1)' : 'rgba(182,242,74,' + (pulse + 0.2).toFixed(3) + ')';
+        ctx.strokeStyle = hot ? 'rgba(255,210,63,1)' : AQUA + (pulse + 0.2).toFixed(3) + ')';
         ctx.lineWidth = hot ? 11 : 7; ctx.stroke();
         ctx.restore();
         if (hot) drawBadge(p, '8');
@@ -1553,9 +1551,7 @@
 
     /* ---------- input ---------- */
     function toTable(e) {
-      var rect = canvas.getBoundingClientRect();
-      if (turned()) { var u = rect.bottom - e.clientY, v = e.clientX - rect.left; return { x: (u * bw / (rect.height || 1) - ox) / sc, y: (v * bh / (rect.width || 1) - oy) / sc }; }
-      var px = (e.clientX - rect.left) * (bw / (rect.width || 1)), py = (e.clientY - rect.top) * (bh / (rect.height || 1));
+      var rect = boxOf(), q = ptOf(e), px = (q.x - rect.left) * (bw / (rect.width || 1)), py = (q.y - rect.top) * (bh / (rect.height || 1));
       return { x: (px - ox) / sc, y: (py - oy) / sc };
     }
     function humanTurn() { return !isCpu(turn) && mine() && phase !== 'gameOver'; }
@@ -1567,11 +1563,13 @@
       var t = now(); if (t - movedAt > 180) restAim = aim; movedAt = t;
       setAimTo(p, e.shiftKey); if (e.shiftKey) { restAim = aim; hold = { x: e.clientX, y: e.clientY }; }
     }
-    // fingers: a tap points the cue there, a drag turns it gently from where it is, so the finger never has to cover the target
+    // fingers: a tap points the cue there, a drag turns it from where it is, so the finger never has to cover the target. Slow is fine, fast is far
     function dragAim(e, p) {
       var T = touchAim, a = Math.atan2(p.y - cue.y, p.x - cue.x); if (!T.moved && hyp(e.clientX - T.x, e.clientY - T.y) < 8) return;
-      if (T.moved) aim += angDiff(T.a, a) * 0.4; T.moved = true; T.a = a; restAim = aim; lastPAng = null;
+      var d = hyp(e.clientX - T.lx, e.clientY - T.ly); T.lx = e.clientX; T.ly = e.clientY;
+      if (T.moved) aim += angDiff(T.a, a) * Math.min(1, 0.26 + d / 20); T.moved = true; T.a = a; restAim = aim; lastPAng = null;
     }
+    function grip(e, p) { return { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, a: Math.atan2(p.y - cue.y, p.x - cue.x), moved: false }; }
     function holdAim() { restAim = aim; lastPAng = null; if (pointer.cx !== undefined) hold = { x: pointer.cx, y: pointer.cy }; }
     function setAimTo(p, fine) {
       var dx = p.x - cue.x, dy = p.y - cue.y; if (hyp(dx, dy) <= R * 0.6) return;
@@ -1614,10 +1612,12 @@
       if (phase === 'aiming') {
         tap = p;
         if (cueMove && nearCue(p)) { pickUpCue(); updateCursor(); return; }
-        if (e.pointerType !== 'mouse' && hyp(p.x - cue.x, p.y - cue.y) > R * 5) { touchAim = { x: e.clientX, y: e.clientY, a: Math.atan2(p.y - cue.y, p.x - cue.x), moved: false }; return; }
+        if (e.pointerType !== 'mouse' && hyp(p.x - cue.x, p.y - cue.y) > R * 5) { touchAim = grip(e, p); return; }
         pull = { x: p.x, y: p.y, id: e.pointerId };
         pullPower = 0; phase = 'pulling';
         emitState(); emit('power', { power: 0 });
+      } else if (phase === 'pulling' && !pull && e.pointerType !== 'mouse') {
+        touchAim = grip(e, p);                               // one thumb on the power bar, the other still aiming
       } else if (phase === 'ballInHand') {
         bih.drag = true; clampBih(p.x, p.y);
       } else if (phase === 'callPocket') {
@@ -1629,6 +1629,7 @@
       var p = toTable(e); pointer.x = p.x; pointer.y = p.y; pointer.cx = e.clientX; pointer.cy = e.clientY;
       if (!humanTurn()) { updateCursor(); return; }
       if (phase === 'aiming') { if (touchAim) dragAim(e, p); else if (e.pointerType === 'mouse') mouseAim(e, p); }
+      else if (phase === 'pulling' && touchAim) dragAim(e, p);
       else if (phase === 'pulling' && pull) {
         var back = -((p.x - pull.x) * Math.cos(aim) + (p.y - pull.y) * Math.sin(aim));
         var np = clamp(back / PULL_MAX, 0, 1);
@@ -1644,6 +1645,7 @@
       if (touchAim) { var still = !touchAim.moved, was = calledPocket; touchAim = false; recall(p); if (still && was === calledPocket) setAimTo(p); return; }
       if (!humanTurn()) return;
       if (phase === 'pulling') {
+        if (!pull) return;
         if (pullPower >= 0.02) strike(pullPower, aim, spin, false);
         else { phase = 'aiming'; pull = null; pullPower = 0; emitState(); recall(p); }
       } else if (phase === 'ballInHand') {
@@ -1761,6 +1763,15 @@
         if (sliderPower < 0.01) { msg('Set some power first.', 'info'); return false; }
         return strike(sliderPower, aim, spin, false);
       },
+      // the power bar beside the table: pull(0..1) draws the cue back, release() plays the shot, pull(null) puts the cue down
+      pull: function (p) {
+        if (!humanTurn() || !cue.on || pull || (phase !== 'aiming' && phase !== 'pulling')) return false;
+        if (p === null) { onCancel(); return true; }
+        ensureAudio(); if (phase === 'aiming') { pullPower = 0; phase = 'pulling'; emitState(); }
+        pullPower = clamp(Number(p) || 0, 0, 1); emit('power', { power: pullPower }); return true;
+      },
+      release: function () { if (phase !== 'pulling' || pull || !humanTurn()) return false; touchAim = false; if (pullPower < 0.03) { onCancel(); return false; } return strike(pullPower, aim, spin, false); },
+      nudge: function (rad) { if (!humanTurn() || (phase !== 'aiming' && phase !== 'pulling')) return false; aim += rad; holdAim(); return true; },
       callPocket: function (k) { return doCallPocket(k); },
       resize: function (box) { if (box) frameBox = box; resize(); return api; },
       getState: snapshot,
@@ -1791,7 +1802,7 @@
       setBreak: function (v) { isBreak = !!v; },
       setTurn: function (t, inHand) { startTurn(t, !!inHand); },
       pocketGeom: function () { return { pockets: POCKETS, caps: CAPS, cushions: CUSHIONS, W: W, H: H, R: R, RAIL: RAIL }; },
-      toScreen: function (x, y) { var r = canvas.getBoundingClientRect(); if (turned()) return { x: r.left + Y(y) * r.width / bh, y: r.bottom - X(x) * r.height / bw }; return { x: r.left + X(x) * r.width / bw, y: r.top + Y(y) * r.height / bh }; },
+      toScreen: function (x, y) { var r = boxOf(); return { x: r.left + X(x) * r.width / bw, y: r.top + Y(y) * r.height / bh }; },
       render: render,
       roll: function (n, x, y, vx, vy) {
         var b = balls[n]; b.x = x; b.y = y; resetBall(b); b.vx = vx; b.vy = vy; b.moving = true;

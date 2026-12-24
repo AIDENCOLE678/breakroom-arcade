@@ -6,9 +6,9 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["fullscreen", "standalone"],
-  "orientation": "any",
-  "background_color": "#071214",
-  "theme_color": "#071214",
+  "orientation": "landscape",
+  "background_color": "#0b0926",
+  "theme_color": "#0b0926",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }

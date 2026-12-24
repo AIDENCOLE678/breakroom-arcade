@@ -254,16 +254,16 @@
   // palettes: hi (under a lamp), mid, lo, edge (shadowed corners), nose (lit cushion edge). fx: optional faint pattern
   function pal(hi, mid, lo, edge, nose) { return { hi: hi, mid: mid, lo: lo, edge: edge, nose: nose }; }
   var CLOTHS = {
-    house: { pal: pal('#23967e', '#187a66', '#105c4c', '#093f35', '#35b498') },
-    tournament: { pal: pal('#3a93c4', '#2a7aab', '#1c5b86', '#103c5c', '#58b4e2') },
-    racing: { pal: pal('#2d7a49', '#20613a', '#15472a', '#0b2f1b', '#43a066') },
-    burgundy: { pal: pal('#8c2f4c', '#74223c', '#56162b', '#380c1b', '#b04a69') },
-    slate: { pal: pal('#6e7c88', '#5a6772', '#434e58', '#2b343c', '#8f9eab') },
-    plum: { pal: pal('#86527d', '#704068', '#532c4c', '#361a31', '#a9709f') },
-    camel: { pal: pal('#bb935c', '#a27b47', '#7f5e33', '#583f20', '#d8b27c') },
-    midnight: { pal: pal('#2a3a6e', '#1f2c58', '#141d3d', '#0a1024', '#43568f'), fx: fxNight },
-    coral: { pal: pal('#dd7663', '#c55f4d', '#9d4638', '#6d2d24', '#f29b89') },
-    electric: { pal: pal('#7355e6', '#5b3dcb', '#4228a0', '#28166b', '#9b82ff'), fx: fxElectric },
+    house: { pal: pal('#27c2a8', '#12998a', '#0a6f68', '#064642', '#58e9cf') },
+    tournament: { pal: pal('#41b0f0', '#1c88d6', '#115fa9', '#0a3b72', '#82d4ff') },
+    racing: { pal: pal('#3cbc68', '#1c984d', '#106c38', '#084222', '#76e59a') },
+    burgundy: { pal: pal('#d43d6b', '#ab2351', '#7c143a', '#4a0a22', '#f27096') },
+    slate: { pal: pal('#8798b8', '#66779a', '#485675', '#2a344b', '#b6c5e0') },
+    plum: { pal: pal('#ab5fd6', '#853fb4', '#5e2987', '#371654', '#d091f3') },
+    camel: { pal: pal('#e3b06a', '#c78f49', '#9a6930', '#65431b', '#f7d39e') },
+    midnight: { pal: pal('#3f57c4', '#293c9a', '#19276b', '#0c143f', '#7189f2'), fx: fxNight },
+    coral: { pal: pal('#ff8d76', '#ee6854', '#bd463b', '#7f2b27', '#ffb6a4') },
+    electric: { pal: pal('#8f68ff', '#6b42ee', '#4b29bd', '#2c167b', '#b9a1ff'), fx: fxElectric },
     snow: { pal: pal('#b4c9d6', '#9cb4c3', '#7d96a6', '#5a7180', '#d8e7f0'), fx: fxSnow },
     goldleaf: { pal: pal('#d2a03a', '#b38424', '#8c6416', '#5f420c', '#f2cc68'), fx: fxLeaf }
   };
@@ -273,7 +273,7 @@
       var r = rng(77), N = 192;
       return pix(N, N, function (x, y, o) {
         var tw = ((x + y * 2) % 6) / 5 - 0.5, k = (r() - 0.5) * 1.25 + tw * 0.4 + (n2p(x / 3, y / 1.5, 64, 128) - 0.5) * 0.45;
-        o[0] = o[1] = o[2] = k > 0 ? 255 : 0; o[3] = Math.min(255, Math.abs(k) * (k > 0 ? 14 : 23));
+        o[0] = o[1] = o[2] = k > 0 ? 255 : 0; o[3] = Math.min(255, Math.abs(k) * (k > 0 ? 9 : 13));
       });
     });
   }
@@ -380,12 +380,12 @@
   function paintBed(c, sc, cl, x, y, w, h, seed) {
     var p = cl.pal, rnd = rng(seed), i;
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-    c.fillStyle = rad(c, W / 2, H / 2, 60, W / 2, H / 2, W * 0.62, [0, mix(p.mid, p.hi, 0.45), 0.45, p.mid, 0.8, mix(p.mid, p.lo, 0.8), 1, mix(p.lo, p.edge, 0.8)]); c.fillRect(x, y, w, h);
-    c.drawImage(mottle(), x, y, w, h);
+    c.fillStyle = rad(c, W / 2, H / 2, 60, W / 2, H / 2, W * 0.62, [0, mix(p.hi, p.nose, 0.3), 0.3, p.hi, 0.62, mix(p.hi, p.mid, 0.85), 0.88, mix(p.mid, p.lo, 0.75), 1, mix(p.lo, p.edge, 0.35)]); c.fillRect(x, y, w, h);
+    c.globalAlpha = 0.3; c.drawImage(mottle(), x, y, w, h); c.globalAlpha = 1;
     if (cl.fx) cl.fx(c, x, y, w, h, sc, rng(seed + 9));
     felt(c, x, y, w, h, sc);
     c.lineCap = 'round';                                              // nap brushed head to foot
-    for (i = 0; i < 240; i++) {
+    for (i = 0; i < 110; i++) {
       var yy = y + rnd() * h, xx = x + rnd() * w - 100, ll = 120 + rnd() * 460;
       line(c, xx, yy, xx + ll, yy + (rnd() - 0.5) * 3, rnd() < 0.5 ? wht(0.02) : blk(0.028), 1 + rnd() * 2);
     }
@@ -393,7 +393,7 @@
     var glow = mix(mix(p.hi, p.nose, 0.35), '#fff3d2', 0.16);
     LAMPS.forEach(function (lx) {
       c.save(); c.translate(lx, H / 2); c.scale(1, 1.22);
-      c.fillStyle = rad(c, 0, 0, 0, 0, 0, 600, [0, rgba(glow, 0.42), 0.3, rgba(glow, 0.26), 0.65, rgba(glow, 0.08), 1, rgba(glow, 0)]); c.fillRect(-600, -600, 1200, 1200); c.restore();
+      c.fillStyle = rad(c, 0, 0, 0, 0, 0, 600, [0, rgba(glow, 0.2), 0.35, rgba(glow, 0.12), 0.7, rgba(glow, 0.04), 1, rgba(glow, 0)]); c.fillRect(-600, -600, 1200, 1200); c.restore();
     });
     c.restore();
   }
@@ -1436,7 +1436,7 @@
     var list = [[1, 0.0, 0.0], [10, 1, 0.0], [4, 2, 0.0], [3, 0.5, 1], [8, 1.5, 1], [14, -0.5, 1], [0, 2.5, 1]], r = Math.min(h * 0.235, w * 0.118), x0 = w / 2 - r * 2.02, y0 = h * 0.36, i;
     list.forEach(function (q) { q[3] = x0 + q[1] * r * 2.02; q[4] = y0 + q[2] * r * 1.42; });
     list.forEach(function (q) { softShadow(c, q[3] + r * 0.22, q[4] + r * 0.62, r * 1.3, r * 0.95, 0.62); });
-    for (i = 0; i < list.length; i++) { var q = list[i], R0 = rng(hash(id) + i * 17); if (i === 3) for (var j = 0; j < 3; j++) softShadow(c, list[j][3] + r * 0.1, list[j][4] + r * 0.95, r * 1.1, r * 0.6, 0.5); sphere(c, q[3], q[4], r, ballTexture(id, q[0]), -0.2 + (R0() - 0.5) * 0.34, -0.22 + (R0() - 0.5) * 0.22, (R0() - 0.5) * 0.55, '#29504c'); }
+    for (i = 0; i < list.length; i++) { var q = list[i], R0 = rng(hash(id) + i * 17); if (i === 3) for (var j = 0; j < 3; j++) softShadow(c, list[j][3] + r * 0.1, list[j][4] + r * 0.95, r * 1.1, r * 0.6, 0.5); sphere(c, q[3], q[4], r, ballTexture(id, q[0]), -0.2 + (R0() - 0.5) * 0.34, -0.22 + (R0() - 0.5) * 0.22, (R0() - 0.5) * 0.55, '#3a2f90'); }
   }
   function thumbCloth(c, w, h, id, s) { // draped felt with a ball on it
     var cl = CLOTHS[id], p = cl.pal, mm = 1.9 / s, fw = w * mm, fh = h * mm, flat = mk(w, h), f = flat.getContext('2d'), sc = 1 / mm; // sc = device px per mm
@@ -1458,14 +1458,21 @@
   }
   function thumb(type, id, w, h, dpr) {
     dpr = dpr || 1; w = Math.max(8, Math.round(w || 200)); h = Math.max(8, Math.round(h || 120));
+    if (type === 'venue') return thumbVenue(id.split('/'), w, h, dpr);
     var known = { cue: CUES, table: TABLES, cloth: CLOTHS, balls: BALLS }, def = { cue: 'house', table: 'mahogany', cloth: 'house', balls: 'classic' }; if (!known[type]) type = 'cue'; if (!known[type].hasOwnProperty(id)) id = def[type];
     var pic = thumbCache([type, id, w, h, dpr].join('|'), function () {
       var cv = mk(w * dpr, h * dpr), c = cv.getContext('2d'); ({ cue: thumbCue, table: thumbTable, cloth: thumbCloth, balls: thumbBalls })[type](c, cv.width, cv.height, id, dpr); return cv;
     });
     if (!pic.parentNode) return pic; var copy = mk(pic.width, pic.height); copy.getContext('2d').drawImage(pic, 0, 0); return copy; // the cached one is already on the page: hand out a copy
   }
+  function thumbVenue(look, w, h, dpr) {
+    var cv = mk(w * dpr, h * dpr), c = cv.getContext('2d'), sc = Math.min(cv.width / OW, cv.height / OH), rk = [1, 11, 5, 2, 8, 10, 9, 7, 14, 4, 6, 15, 13, 3, 12], balls = [[0, HEAD.x, HEAD.y]], n = 0;
+    for (var a = 0; a < 5; a++) for (var b = 0; b <= a; b++) balls.push([rk[n++], FOOT.x + a * R * 1.75, FOOT.y + (b - a / 2) * R * 2.04]);
+    c.translate(cv.width / 2 - W / 2 * sc, cv.height / 2 - H / 2 * sc); c.save(); c.scale(sc, sc); renderTable(c, sc, { table: look[0], cloth: look[1] }, 0); balls.forEach(function (q) { softShadow(c, q[1] + 9, q[2] + 14, R * 1.55, R * 1.5, 0.55); }); c.restore();
+    balls.forEach(function (q) { sphere(c, q[1] * sc, q[2] * sc, R * 1.15 * sc, ballTexture('classic', q[0]), 0, 0, 0, '#ffffff'); }); return cv;
+  }
   function thumbTable(c, w, h, id, s) {
-    var whole = w / s >= 420, sc, i; c.fillStyle = lin(c, 0, 0, w, h, [0, '#13262a', 1, '#070f11']); c.fillRect(0, 0, w, h);
+    var whole = w / s >= 420, sc, i; c.fillStyle = lin(c, 0, 0, w, h, [0, '#4a3bc0', 1, '#17114a']); c.fillRect(0, 0, w, h);
     var balls;
     if (whole) { sc = Math.min(w / (OW + 150), h / (OH + 150)); c.translate(w / 2 - W / 2 * sc, h / 2 - H / 2 * sc - 6 * s); balls = [[0, HEAD.x, HEAD.y]]; var rk = [1, 11, 5, 2, 8, 10, 9, 7, 14, 4, 6, 15, 13, 3, 12], n = 0; for (var a = 0; a < 5; a++) for (var b = 0; b <= a; b++) balls.push([rk[n++], FOOT.x + a * R * 1.75, FOOT.y + (b - a / 2) * R * 2.04]); }
     else { sc = Math.max(w / 760, h / 470); c.translate((RAIL + 34) * sc, (RAIL + 34) * sc); balls = [[0, 330, 178], [3, 214, 90], [9, 420, 74], [8, 480, 232]]; }

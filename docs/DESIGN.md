@@ -1,25 +1,33 @@
-# Corner Pocket v4: build contract
+# Corner Pocket v5: build contract
 
 Corner Pocket is an original pool game by Breakroom Arcade. Theme: **an after-hours pool club hidden inside an office building.**
 You start in the Break Room at 25 coins a seat and work your way up to The Corner Office at 5 billion.
 Genre mechanics (coins, gems, levels, cues, leagues) are fair game. **Never copy a specific existing game**: no other game's names, art, layout, city names or look.
 No real money anywhere: coins and gems are earned, never sold. No purchase or payment UI.
 
-Palette (chosen by the owner, keep it): teal-charcoal panels `#071214 #0e1c1f #15292c #1d3639`, warm gold `#e8c57c #f8e2a8 #b48a45`, mint `#52e2c6`, text `#f4efe2`, muted `#9db4b0`, danger `#ff5d5d`.
-Fonts already loaded by `/site.css`: Bricolage Grotesque (display), Figtree (body), Bungee (signage only, sparingly).
-Plain ES5-friendly JS, no build step, no external assets. British English. No em dashes in user-facing copy. Works at 1280x800, 1440x900, 1920x1080 and at phone width (390px, both orientations).
+Look (v5, asked for by the owner: modern, bright gradients, nothing that looks old): dusk over the city as the office empties. Night-indigo glass panels, one hot horizon gradient (amber, coral, magenta) for the thing to press, and one colour for each way to play: violet tournaments, aqua friends, green free play, orange free rewards. Gold means coins, mint means gems and aim. All tokens live at the top of `shell.css`.
+Type: one variable family, Archivo (Google Fonts, linked in `index.html`), stretched wide for names and titles, normal for reading.
+
+**Always sideways.** The game is played the way you hold a phone for a film. `view.js` draws the whole page a quarter turn round on a touch screen held upright, so it works with rotation locked. Consequences:
+* Never use `window.innerWidth`, `clientX` or `getBoundingClientRect` for layout or input. Use `CPView.w/h`, `CPView.pt(event)` and `CPView.rect(element)`.
+* Styles use container queries on `stage` (the body) with `cqw`/`cqh`, never viewport media queries or `vw`/`vh`. Safe areas are `--st --sr --sb --sl`.
+* Anything fixed to the screen is `position: absolute` inside the body.
+* While the page is turned, `view.js` does finger scrolling. A control that handles its own dragging must be in the list there.
+* `CPView.up(reason, true)` stands the page upright: signing in, typing, and the Home Screen instructions.
+
+Plain ES5-friendly JS, no build step, no external assets. British English. No em dashes in user-facing copy. Works at 1280x800, 1440x900, 1920x1080 and on phones both ways up.
 
 ## Files and owners (do not edit files you do not own; report problems instead)
 | Path | Owner | Global |
 |---|---|---|
 | `games/corner-pocket/shared/*.js` (physics, ai, match, host, economy, career) | lead | `CornerPocketPhysics`, `CornerPocketAI`, `CornerPocketMatch`, `CornerPocketHost`, `CornerPocketEconomy` (E), `CornerPocketCareer` (C); `require()`-able in Node |
-| `games/corner-pocket/backend.js`, `config.js`, `engine.js`, `ui.js`, `ui.css` | lead | `CPBackend`, `CornerPocket`, `CornerPocketUI` |
+| `games/corner-pocket/view.js`, `backend.js`, `config.js`, `engine.js`, `ui.js`, `ui.css` | lead | `CPView`, `CPBackend`, `CornerPocket`, `CornerPocketUI` |
 | `games/corner-pocket/art-table.js` | table-art | `CornerPocketArt` (tables, cloths, balls, cues) |
 | `games/corner-pocket/art-rooms.js`, `art-icons.js`, `avatars.js` | room-art | `CornerPocketRooms`, `CornerPocketIcons`, `CornerPocketAvatars` |
 | `games/corner-pocket/shell.js`, `shell.css`, `index.html`, `guide.html`, `/index.html` copy edits | shell | `CPShell` |
 | `server/**`, `admin/**`, `package.json`, `Dockerfile`, `.dockerignore`, `.gitignore`, `docs/SERVER.md` | server | |
 
-Script order in `games/corner-pocket/index.html`: `config.js`, `shared/{physics,ai,match,economy,career,host}.js`, `art-table.js`, `art-rooms.js`, `art-icons.js`, `avatars.js`, `backend.js`, `engine.js`, `ui.js`, `shell.js`.
+Script order in `games/corner-pocket/index.html`: `view.js`, `config.js`, `shared/{physics,ai,match,economy,career,host}.js`, `art-table.js`, `art-rooms.js`, `art-icons.js`, `avatars.js`, `backend.js`, `engine.js`, `ui.js`, `shell.js`.
 
 All catalogue ids, prices, levels, rewards come from `shared/economy.js` (E.VENUES, E.CATALOG, E.LEAGUES, ...). Never hard-code numbers elsewhere. Read that file and `career.js` first.
 
@@ -72,7 +80,7 @@ Close codes: 4001 bad session, 4002 signed in elsewhere.
 * `paintCue(ctx, x0, L, w0, w1, sc, cueId)`: tip at x0, butt at x0+L, centred on y=0 (reference: `paintCue` in engine.js).
 * `ballTexture(setId, n)`: a 512x256 canvas, equirectangular (reference: the first half of `buildBallTexture`). Numbers must stay readable, solids/stripes unmistakable, colours keep their standard order.
 * `ballColor(setId, n)`: css colour. `clothColors(clothId)`: `{hi, mid, lo, edge, nose}`.
-* `thumb(type, id, w, h, dpr)`: canvas for the store. type `cue | table | cloth | balls`.
+* `thumb(type, id, w, h, dpr)`: canvas for the store. type `cue | table | cloth | balls`, or `venue` with id `table/cloth`: the whole table from above on nothing, for the lobby cards.
 `CornerPocketRooms`
 * `paint(ctx, w, h, roomId, { dim })`: full scene at any aspect ratio (390x844 to 2560x1080). dim 0 (lobby) to 1 (behind a table: calmer, darker, detail kept to the edges because the table covers the middle).
 * `fx(ctx, w, h, roomId, t)`: optional light animation layer (snow, flicker, bubbles), cheap. `thumb(roomId, w, h, dpr)`: canvas for venue cards. `accent(roomId)`: css colour.
