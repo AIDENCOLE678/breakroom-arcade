@@ -273,7 +273,7 @@
   var GI = { full: 'Full', standard: 'Standard', pro: 'Short' };
   function renderMenu() {
     var coin = ui.kind === 'coin', live = busy();
-    menuPop.innerHTML = '<div class="cp-row"><button type="button" class="cp-btn" data-m="sound">' + (prefs.sound ? ICON.volume + 'Sound on' : ICON.mute + 'Sound off') + '</button><button type="button" class="cp-btn" data-m="fs">' + (document.fullscreenElement ? ICON.shrink + 'Exit full screen' : ICON.expand + 'Full screen') + '</button></div>' +
+    menuPop.innerHTML = '<div class="cp-row"><button type="button" class="cp-btn" data-m="sound">' + (prefs.sound ? ICON.volume + 'Sound on' : ICON.mute + 'Sound off') + '</button>' + (screenMode() === 'app' ? '' : '<button type="button" class="cp-btn" data-m="fs">' + (screenMode() === 'full' ? ICON.shrink + 'Exit full screen' : ICON.expand + 'Full screen') + '</button>') + '</div>' +
       '<p class="cp-pop-k">Aim line</p><div class="cp-seg" role="radiogroup" aria-label="Aim line">' + GUIDES.filter(function (g) { return !coin || g !== 'full'; }).map(function (g) { return '<button type="button" role="radio" aria-checked="' + (g === prefs.guide || coin && prefs.guide === 'full' && g === 'standard') + '" data-guide="' + g + '">' + GI[g] + '</button>'; }).join('') + '</div>' +
       (coin || ui.mode === 'practice' ? '' : '<p class="cp-pop-k">Shot clock</p><div class="cp-seg" role="radiogroup" aria-label="Shot clock">' + CLOCKS.map(function (c) { return '<button type="button" role="radio" aria-checked="' + (c === prefs.clock) + '" data-clock="' + c + '">' + (c || 'Off') + '</button>'; }).join('') + '</div>') +
       '<div class="cp-list">' + (coin ? '' : '<button type="button" class="cp-btn" data-m="rack">' + ICON.rack + 'New rack</button>') + '<button type="button" class="cp-btn" data-m="help">' + ICON.help + 'How to play</button><button type="button" class="cp-btn is-warn" data-m="leave">' + ICON.exit + (coin && live ? 'Concede and leave' : 'Back to the lobby') + '</button></div>';
@@ -370,7 +370,31 @@
   }
 
   /* ---------- full screen, keys, layout ---------- */
-  function fullscreen() { try { if (document.fullscreenElement) document.exitFullscreen(); else { var r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(function () { toast('Full screen was blocked by the browser.', 'info'); }); } } catch (e) { toast('Full screen is not available here.', 'info'); } }
+  // 'app': opened from the Home Screen, already full screen. 'full': the browser's own full screen is on. 'can': it could be. 'no': iPhones, where no website may do it
+  function screenMode() {
+    var d = document, e = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) return 'full';
+    try { if (window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches && touch) return 'app'; } catch (er) { /* ignore */ }
+    return e.requestFullscreen || e.webkitRequestFullscreen ? 'can' : 'no';
+  }
+  function fullscreen() {
+    var m = screenMode(), d = document, e = d.documentElement, r; if (m === 'app') return; if (m === 'no') return homeHelp();
+    try { r = m === 'full' ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (r && r.catch) r.catch(homeHelp); } catch (er) { homeHelp(); }
+  }
+  // an iPhone then keeps the address as it is, which is what carries a guest's progress over (see moveOut in backend.js)
+  if (screenMode() === 'no') { var mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.remove(); }
+  /* how to get rid of the browser bars where a website is not allowed to: add the game to the Home Screen */
+  var home = null, homeBack = null;
+  function homeHelp() {
+    if (home) return; var guest = B && B.mode === 'guest', share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7l4-4 4 4M7 10.5H5.5v10h13v-10H17"/></svg>', add = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
+    homeBack = document.activeElement; home = el('div', 'cp-home');
+    home.innerHTML = '<div class="cp-home__box" role="dialog" aria-modal="true" aria-labelledby="cp-home-t"><img src="icons/icon-180.png" alt="" width="84" height="84"><h2 id="cp-home-t">Play full screen</h2><p>Your phone does not let websites hide its bars. Add Corner Pocket to your Home Screen and it opens full screen, like an app.</p>' +
+      '<ol><li>' + share + '<span>Tap <b>Share</b> in your browser. It may be inside the <b>&hellip;</b> menu.</span></li><li>' + add + '<span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li><li><img src="icons/icon-180.png" alt="" width="26" height="26"><span>Open Corner Pocket from its new icon.</span></li></ol>' +
+      '<p class="cp-home__n">' + (busy() && ui.kind === 'coin' ? 'Finish this match first, then open this again' + (guest ? ' so your coins and level come along.' : '.') : guest ? 'Your coins and level come along if you add it while this message is open. After that the two copies are separate.' : 'You will be asked to sign in once.') + '</p><button type="button">Got it</button></div>';
+    document.body.appendChild(home); if (guest && !busy()) B.moveOut(true);
+    home.addEventListener('click', function (e) { if (e.target === home || e.target.closest('button')) homeDone(); });
+    home.addEventListener('keydown', function (e) { if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); if (e.key === 'Escape') homeDone(); } e.stopPropagation(); }); $('button', home).focus({ preventScroll: true });
+  }
+  function homeDone() { if (!home) return; home.remove(); home = null; if (B && B.moveOut) B.moveOut(false); if (homeBack && document.contains(homeBack)) homeBack.focus({ preventScroll: true }); }
   document.addEventListener('keydown', function (e) {
     if (!ui.open) return; var tag = e.target && e.target.tagName; if (tag === 'INPUT' && e.target !== range || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return; var m = modal(), k = e.key;
     if (k === 'Escape') { if (popEl) { var o = popOwner; closePops(); o.focus(); } else if (m === '.cp-help' || m === '.cp-confirm') closeModal(m); else return; e.preventDefault(); return; }
@@ -419,5 +443,5 @@
   // resolves once the first real frame after the warm-up is on screen
   function ready() { return warmed || (warmed = new Promise(function (done) { setTimeout(function () { warm(); requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(done, 0); }); }); }, 60); })); }
   window.addEventListener('load', function () { setTimeout(ready, 350); });
-  window.CornerPocketUI = { get game() { return game; }, get state() { return ui; }, startLocal: startLocal, warm: ready, help: help, leave: leave, get playing() { return ui.open; } };
+  window.CornerPocketUI = { get game() { return game; }, get state() { return ui; }, startLocal: startLocal, warm: ready, fullscreen: fullscreen, screenMode: screenMode, help: help, leave: leave, get playing() { return ui.open; } };
 })();

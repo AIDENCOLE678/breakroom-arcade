@@ -69,6 +69,38 @@
     }
   }
 
+  /* ---------- a guest's progress, carried to the Home Screen copy ---------- */
+  // On an iPhone the Home Screen copy cannot see what the browser saved, but it opens at the address the page had when it was added.
+  // So while the instructions are up, the address carries the progress. It comes from a link, so only plain, known values are let in.
+  var MOVE = '#move=';
+  function clean(v, d) {
+    function id(s) { return typeof s === 'string' && /^[\w.:-]{0,40}$/.test(s) ? s : null; }
+    if (typeof d === 'number') return typeof v === 'number' && isFinite(v) ? v : d;
+    if (typeof d === 'string') { v = id(v); return v === null ? d : v; }
+    if (Array.isArray(d)) return Array.isArray(v) ? v.slice(0, 200).filter(function (x) { return typeof x === 'number' && isFinite(x) || id(x) !== null; }) : d;
+    var o = {}, k; if (!v || typeof v !== 'object') return d; for (k in d) o[k] = clean(v[k], d[k]); return o;
+  }
+  function counts(v) { var o = {}; Object.keys(v && typeof v === 'object' ? v : {}).slice(0, 200).forEach(function (k) { if (/^[\w-]{1,40}$/.test(k) && typeof v[k] === 'number' && isFinite(v[k])) o[k] = v[k]; }); return o; }
+  // things the game has never heard of are left behind, and nothing can be in use that is not owned
+  function known(p, d) {
+    Object.keys(p.owned).forEach(function (t) { var I = E.ITEMS[t]; if (Array.isArray(p.owned[t])) p.owned[t] = p.owned[t].filter(function (x) { return I[x]; }); else Object.keys(p.owned[t]).forEach(function (x) { if (!I[x]) delete p.owned[t][x]; else p.owned[t][x] = Math.max(1, Math.min(E.CUE_MAX, Math.floor(p.owned[t][x]))); }); });
+    Object.keys(p.equip).forEach(function (t) { if (p.equip[t] !== d.equip[t] && !C.owns(p, t, p.equip[t])) p.equip[t] = d.equip[t]; });
+  }
+  B.moveOut = function (on) {
+    var q = on && B.mode === 'guest' && B.profile ? MOVE + btoa(unescape(encodeURIComponent(JSON.stringify(B.profile)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
+    try { window.history.replaceState(null, '', window.location.pathname + window.location.search + q); } catch (e) { /* the copy simply starts fresh */ }
+  };
+  (function moveIn() {
+    var h = window.location.hash; if (h.indexOf(MOVE) !== 0) return;
+    try {
+      if (!read(GUEST)) {
+        var v = JSON.parse(decodeURIComponent(escape(atob(h.slice(MOVE.length).replace(/-/g, '+').replace(/_/g, '/'))))), d = C.create(Date.now()), p = clean(v, d);
+        if (v.v === 1) { p.owned.cue = counts(v.owned && v.owned.cue); p.owned.cue.house = p.owned.cue.house || 1; p.venueWins = counts(v.venueWins); p.ach = counts(v.ach); p.missions = d.missions; known(p, d); p.guestName = String(v.guestName || 'Guest').replace(/[\u0000-\u001f<>&"]/g, '').slice(0, 16); write(GUEST, JSON.stringify(p)); }
+      }
+    } catch (e) { /* a broken address: start fresh */ }
+    B.moveOut(false);
+  })();
+
   /* ---------- guest: a tiny local server ---------- */
   var local = null;
   function loadGuest() { var p = null; try { p = JSON.parse(read(GUEST) || 'null'); } catch (e) { p = null; } if (p && p.v === 1) return p; p = C.create(Date.now()); p.equip.avatar = 'p' + Math.floor(Math.random() * 10); return p; }
